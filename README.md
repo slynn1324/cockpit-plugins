@@ -13,11 +13,9 @@ __shamelessly vibe-coded...  thanks claude__
 
 Each plugin is static html/javascript/css -- copy (or symlink) the desired folders into one of:
 
-for your user account:
-~/.local/share/cockpit/
+for your user account: `~/.local/share/cockpit/`
 
-for the whole system:
-/usr/local/share/cockpit/ 
+for the whole system: `/usr/local/share/cockpit/`
 
 That's it.
 
