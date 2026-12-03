@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Task Manager</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script src="../base1/cockpit.js"></script>
+
+  <style>
+    :root {
+      --page-bg:#f0f0f0; --panel-bg:#fff; --panel-border:#c7c7c7; --card-border:#d2d2d2;
+      --text:#151515; --text-subtle:#4d4d4d; --primary:#0066cc; --danger:#b1380b;
+      --head-bg:#fafafa; --row-hover:#f5f5f5; --track:#e0e0e0; --input-bg:#fff;
+      --c-green:#3e8635; --c-blue:#0066cc; --c-red:#c9190b; --c-yellow:#f0ab00; --c-gray:#8a8d90; --c-purple:#6753ac;
+      --bad-bg:#fce3e3; --bad-fg:#a30000; --ok-bg:#e6f4e0; --ok-fg:#1e4f18;
+      --radius:16px; --gap:16px; color-scheme:light;
+    }
+    html.pf-v6-theme-dark {
+      --page-bg:#151515; --panel-bg:#1f1f1f; --panel-border:#4d4d4d; --card-border:#4d4d4d;
+      --text:#e0e0e0; --text-subtle:#a3a3a3; --primary:#92c5f9; --danger:#f4784a;
+      --head-bg:#292929; --row-hover:#292929; --track:#383838; --input-bg:#151515;
+      --c-green:#6ec664; --c-blue:#4394e5; --c-red:#f0561d; --c-yellow:#ffcc17; --c-gray:#8a8d90; --c-purple:#b2a3ff;
+      --bad-bg:#4a1a1a; --bad-fg:#ffb3b3; --ok-bg:#1e3a1a; --ok-fg:#b8e6a8;
+      color-scheme:dark;
+    }
+    * { box-sizing:border-box; }
+    html, body { height:100%; margin:0; }
+    body { background:var(--page-bg); color:var(--text); font-size:14px; line-height:1.5;
+      font-family:"RedHatText","Red Hat Text",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; }
+    .page { height:100%; padding:var(--gap); display:flex; }
+    .page-main-container { flex:1; min-width:0; display:flex; flex-direction:column; background:var(--panel-bg);
+      border:1px solid var(--panel-border); border-radius:var(--radius); overflow:hidden; }
+    .page-main { flex:1; min-height:0; overflow:auto; padding:24px; display:flex; flex-direction:column; gap:16px; }
+    h1.title { margin:0; font-size:1.75rem; font-weight:500; line-height:1.3;
+      font-family:"RedHatDisplay","Red Hat Display","RedHatText",system-ui,sans-serif; }
+    .subtle { color:var(--text-subtle); }
+    .mono, .meter .mv, td.num, td.cmd { font-family:ui-monospace,"Red Hat Mono",Menlo,Consolas,monospace; }
+
+    .card { border:1px solid var(--card-border); border-radius:12px; }
+    .summary { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:32px; padding:16px 24px; }
+    .meters { columns:360px; column-gap:32px; }
+    .meter { display:flex; align-items:center; height:20px; break-inside:avoid;
+      font:13px/20px ui-monospace,"Red Hat Mono",Menlo,Consolas,monospace; }
+    .meter .ml { min-width:3ch; text-align:right; color:var(--c-blue); font-weight:600; }
+    .meter .br { font-weight:600; }
+    .bar { flex:1; position:relative; height:16px; display:flex; margin:0 2px; overflow:hidden; }
+    .bar i { display:block; height:100%;
+      background:repeating-linear-gradient(90deg, var(--seg) 0 2px, transparent 2px 6px); }
+    .bar .mv { position:absolute; right:0; top:0; bottom:0; padding-left:8px; line-height:16px;
+      background:var(--panel-bg); white-space:nowrap; }
+    .sysinfo { font:14px/20px ui-monospace,"Red Hat Mono",Menlo,Consolas,monospace; }
+    .sysinfo .k { color:var(--text-subtle); }
+    .sysinfo b { font-weight:600; }
+    .sysinfo .c1 { color:var(--c-blue); }
+    .sysinfo .c2 { color:var(--c-green); }
+    .sysinfo .dim { font-weight:400; color:var(--text-subtle); }
+
+    .graph { padding:12px 24px 16px; }
+    .graph-head { display:flex; gap:16px; align-items:center; margin-bottom:6px; font-size:12px; color:var(--text-subtle); }
+    .sw { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:6px; }
+    canvas { width:100%; height:100px; display:block; }
+
+    .page-main > * { flex-shrink:0; }
+    /* overflow:clip keeps the rounded corners without creating its own scroll area,
+       so the whole page scrolls. */
+    .table-card { flex:none; overflow:clip; }
+    .tbar { display:flex; gap:12px; align-items:center; flex-wrap:wrap; padding:12px 16px; border-bottom:1px solid var(--card-border); }
+    .tbar .grow { flex:1; min-width:160px; }
+    .tbar h2 { margin:0 8px 0 0; font-size:1.125rem; font-weight:500; }
+    input[type=search], select { font:inherit; color:var(--text); background:var(--input-bg);
+      border:1px solid var(--card-border); border-radius:8px; padding:6px 10px; }
+    input[type=search] { width:100%; max-width:360px; }
+    .table-wrap { overflow:visible; }
+    table { border-collapse:collapse; width:100%; font-size:13px; }
+    th { background:var(--head-bg); text-align:left; padding:6px 10px;
+      border-bottom:1px solid var(--card-border); cursor:pointer; user-select:none; white-space:nowrap; font-weight:600; }
+    th.num, td.num { text-align:right; }
+    th.on { color:var(--primary); }
+    td { padding:3px 10px; border-bottom:1px solid var(--card-border); white-space:nowrap; }
+    tbody tr:hover { background:var(--row-hover); }
+    tr.kt td { color:var(--text-subtle); }
+    td.cmd { width:100%; max-width:0; overflow:hidden; text-overflow:ellipsis; }
+    td.act { width:1%; text-align:center; }
+    td.hi { color:var(--c-red); font-weight:600; }
+
+    button { font:inherit; cursor:pointer; padding:6px 16px; border-radius:999px; border:1px solid var(--primary);
+      background:transparent; color:var(--primary); }
+    button.solid { background:var(--danger); border-color:var(--danger); color:#fff; }
+    html.pf-v6-theme-dark button.solid { color:#151515; }
+    button.kill { width:26px; height:26px; padding:0; border-color:var(--danger); color:var(--danger); line-height:0; }
+    button:disabled { opacity:.35; cursor:not-allowed; }
+    button:focus-visible, input:focus-visible, select:focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
+    .alert { padding:8px 14px; margin:8px 16px; border-radius:8px; white-space:pre-wrap; }
+    .alert.bad { background:var(--bad-bg); color:var(--bad-fg); }
+    .alert.ok { background:var(--ok-bg); color:var(--ok-fg); }
+    .alert:empty { display:none; }
+
+    dialog { border:1px solid var(--panel-border); border-radius:16px; background:var(--panel-bg); color:var(--text);
+      padding:24px; width:min(440px,92vw); }
+    dialog::backdrop { background:rgba(0,0,0,.5); }
+    dialog h2 { margin:0 0 4px; font-size:1.25rem; font-weight:500; }
+    dialog select { width:100%; margin:12px 0; font-family:ui-monospace,"Red Hat Mono",Menlo,Consolas,monospace; }
+    .dlg-actions { display:flex; justify-content:flex-end; gap:8px; }
+    .dlg-actions .alert { margin:0; flex:1; }
+
+    @media (max-width:900px) { .summary { grid-template-columns:1fr; } }
+    @media (max-width:768px) { :root { --gap:0px; --radius:0px; } .page-main-container { border-left:0; border-right:0; } }
+  </style>
+
+  <script>
+    (function () {
+      function apply() {
+        var s = "auto";
+        try { s = window.localStorage.getItem("shell:style") || "auto"; } catch (e) {}
+        var dark = s === "dark" || (s === "auto" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.classList.toggle("pf-v6-theme-dark", dark);
+      }
+      apply();
+      window.addEventListener("storage", apply);
+      window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", apply);
+    })();
+  </script>
+</head>
+
+<body>
+<div class="page"><div class="page-main-container"><main class="page-main">
+
+  <div>
+    <h1 class="title">Task Manager</h1>
+    <div class="subtle">Live CPU, memory and process view, similar to htop</div>
+  </div>
+
+  <section class="card summary">
+    <div id="meters" class="meters"><span class="subtle">Collecting data…</span></div>
+    <div id="sysinfo" class="sysinfo"></div>
+  </section>
+
+  <section class="card graph">
+    <div class="graph-head">
+      <span><i class="sw" style="background:var(--c-green)"></i>CPU</span>
+      <span><i class="sw" style="background:var(--c-purple)"></i>Memory</span>
+      <span id="hist-note"></span>
+    </div>
+    <canvas id="hist" aria-label="CPU and memory history"></canvas>
+  </section>
+
+  <section class="card table-card">
+    <div class="tbar">
+      <h2>Processes</h2>
+      <div class="grow"><input id="filter" type="search" placeholder="Filter by process name…" aria-label="Filter processes"></div>
+      <span id="count" class="subtle"></span>
+      <label class="subtle">Refresh
+        <select id="interval">
+          <option value="1000">1 s</option><option value="2000" selected>2 s</option>
+          <option value="3000">3 s</option><option value="5000">5 s</option><option value="10000">10 s</option>
+        </select>
+      </label>
+      <button id="pause">Pause</button>
+    </div>
+    <div id="err" class="alert bad"></div>
+    <div id="msg" class="alert ok"></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr id="head"></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </section>
+
+</main></div></div>
+
+<dialog id="dlg">
+  <h2>Send signal</h2>
+  <div id="dlg-target" class="subtle"></div>
+  <select id="dlg-sig" aria-label="Signal to send"></select>
+  <div class="dlg-actions">
+    <div id="dlg-err" class="alert bad"></div>
+    <button id="dlg-cancel">Cancel</button>
+    <button id="dlg-send" class="solid">Send signal</button>
+  </div>
+</dialog>
+
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+
+  /* Python one-shot sampler: dumps raw counters; all deltas are computed in the browser. */
+  var SCRIPT = `
+import os, json, pwd
+def rd(p):
+    try:
+        with open(p, 'rb') as f:
+            return f.read().decode('utf-8', 'replace')
+    except Exception:
+        return None
+users = {}
+def uname(u):
+    if u not in users:
+        try:
+            users[u] = pwd.getpwuid(u).pw_name
+        except Exception:
+            users[u] = str(u)
+    return users[u]
+cpus = [l.split()[1:] for l in rd('/proc/stat').splitlines() if l.startswith('cpu')]
+mem = {}
+for l in rd('/proc/meminfo').splitlines():
+    k, v = l.split(':', 1)
+    mem[k] = int(v.split()[0])
+procs = []
+for d in os.listdir('/proc'):
+    if not d.isdigit():
+        continue
+    try:
+        s = rd('/proc/' + d + '/stat')
+        i = s.rfind(')')
+        comm = s[s.find('(') + 1:i]
+        f = s[i + 2:].split()
+        uid = os.stat('/proc/' + d).st_uid
+        cmd = (rd('/proc/' + d + '/cmdline') or '').replace(chr(0), ' ').strip()
+        procs.append([int(d), int(f[1]), uid, uname(uid), comm, f[0], int(f[11]) + int(f[12]),
+                      int(f[16]), int(f[15]), int(f[17]), int(f[19]), int(f[20]), int(f[21]), cmd])
+    except Exception:
+        continue
+print(json.dumps({'up': float(rd('/proc/uptime').split()[0]), 'load': rd('/proc/loadavg').split(),
+                  'cpus': cpus, 'mem': mem, 'procs': procs, 'clk': os.sysconf('SC_CLK_TCK'),
+                  'page': os.sysconf('SC_PAGE_SIZE')}, separators=(',', ':')))
+`;
+
+  var SIGNALS = [["HUP",1],["INT",2],["QUIT",3],["ILL",4],["TRAP",5],["ABRT",6],["BUS",7],["FPE",8],["KILL",9],
+    ["USR1",10],["SEGV",11],["USR2",12],["PIPE",13],["ALRM",14],["TERM",15],["STKFLT",16],["CHLD",17],["CONT",18],
+    ["STOP",19],["TSTP",20],["TTIN",21],["TTOU",22],["URG",23],["XCPU",24],["XFSZ",25],["VTALRM",26],["PROF",27],
+    ["WINCH",28],["IO",29],["PWR",30],["SYS",31]];
+
+  var COLS = [
+    { k: "pid", t: "PID", num: 1 }, { k: "user", t: "User" }, { k: "pri", t: "PRI", num: 1 },
+    { k: "nice", t: "NI", num: 1 }, { k: "virt", t: "VIRT", num: 1 }, { k: "res", t: "RES", num: 1 },
+    { k: "state", t: "S" }, { k: "cpu", t: "CPU%", num: 1 }, { k: "mem", t: "MEM%", num: 1 },
+    { k: "time", t: "TIME+", num: 1 }, { k: "cmd", t: "Command" }
+  ];
+  var XICON = '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>';
+  var HIST_MAX = 120;
+
+  var st = { sort: "cpu", dir: -1, filter: "", paused: false, interval: 2000 };
+  var prev = null, prevProcs = new Map(), procs = [], info = null, hist = { cpu: [], mem: [] };
+  var myUid = null, admin = false, samples = 0, timer = null;
+  var mouseInRows = false, pendingRender = false, target = null;
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function fmtB(b) {
+    var u = ["B", "K", "M", "G", "T"], i = 0;
+    while (b >= 1024 && i < 4) { b /= 1024; i++; }
+    return (i === 0 ? b.toFixed(0) : b < 10 ? b.toFixed(2) : b < 100 ? b.toFixed(1) : b.toFixed(0)) + u[i];
+  }
+  function fmtTime(s) {
+    var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
+    var sec = (x < 10 ? "0" : "") + x.toFixed(2);
+    return h ? h + ":" + (m < 10 ? "0" : "") + m + ":" + sec.slice(0, 2) : m + ":" + sec;
+  }
+  function fmtUp(s) {
+    s = Math.floor(s);
+    var d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+    function p(n) { return (n < 10 ? "0" : "") + n; }
+    return (d ? d + (d === 1 ? " day, " : " days, ") : "") + p(h) + ":" + p(m) + ":" + p(x);
+  }
+
+  /* ---------- sampling ---------- */
+  function cpuDelta(a, b) {
+    if (!a) return null;
+    var d = b.map(function (v, i) { return v - (a[i] || 0); });
+    var tot = 0, i;
+    for (i = 0; i < 8; i++) tot += d[i];
+    tot = tot || 1;
+    var pc = function (v) { return v / tot * 100; };
+    return { nice: pc(d[1]), user: pc(d[0]), sys: pc(d[2]), irq: pc(d[5] + d[6]),
+             wait: pc(d[4] + d[7]), busy: 100 - pc(d[3] + d[4]) };
+  }
+
+  function onData(d) {
+    var cpu = d.cpus.map(function (r) { return r.map(Number); });
+    var dUp = prev ? d.up - prev.up : 0;
+    var cpuPct = (prev && dUp > 0) ? cpu.map(function (c, i) { return cpuDelta(prev.cpu[i], c); }) : null;
+    var m = d.mem, total = m.MemTotal || 1;
+    var cached = (m.Cached || 0) + (m.SReclaimable || 0) - (m.Shmem || 0);
+    var mem = { total: total, buffers: m.Buffers || 0, cached: cached,
+                used: Math.max(0, total - (m.MemFree || 0) - (m.Buffers || 0) - cached),
+                swapT: m.SwapTotal || 0, swapU: (m.SwapTotal || 0) - (m.SwapFree || 0) };
+    var next = new Map(), list = [], thr = 0, kthr = 0, running = 0;
+    d.procs.forEach(function (r) {
+      var key = r[0] + ":" + r[10], pt = prevProcs.get(key);
+      next.set(key, r[6]);
+      if (r[13]) thr += r[9] - 1; else kthr++;   // no command line = kernel thread
+      if (r[5] === "R") running++;
+      list.push({ pid: r[0], uid: r[2], user: r[3], comm: r[4], state: r[5], time: r[6] / d.clk,
+        nice: r[7], pri: r[8], virt: r[11], res: r[12] * d.page,
+        cpu: (pt !== undefined && dUp > 0) ? Math.max(0, (r[6] - pt) / (dUp * d.clk) * 100) : 0,
+        mem: r[12] * d.page / (total * 1024) * 100,
+        cmd: r[13] || ("[" + r[4] + "]"), kt: !r[13] });
+    });
+    prev = { up: d.up, cpu: cpu };
+    prevProcs = next;
+    procs = list;
+    info = { load: d.load, up: d.up, tasks: list.length - kthr, thr: thr, kthr: kthr, running: running, cpuPct: cpuPct, mem: mem };
+    if (cpuPct) {
+      hist.cpu.push(cpuPct[0].busy);
+      hist.mem.push(mem.used / total * 100);
+      if (hist.cpu.length > HIST_MAX) { hist.cpu.shift(); hist.mem.shift(); }
+    }
+    samples++;
+    renderTop();
+    renderTable();
+    drawGraph();
+  }
+
+  function sample() {
+    return new Promise(function (resolve) {
+      cockpit.spawn(["python3", "-c", SCRIPT], { err: "message" }).then(function (out) {
+        try { onData(JSON.parse(out)); $("err").textContent = ""; }
+        catch (e) { $("err").textContent = "Could not process data: " + e.message; }
+        resolve();
+      }, function (ex) {
+        $("err").textContent = "Could not read process data: " + ex.message;
+        resolve();
+      });
+    });
+  }
+  function tick() {
+    clearTimeout(timer);
+    if (st.paused || document.hidden) { timer = setTimeout(tick, st.interval); return; }
+    sample().then(function () { timer = setTimeout(tick, samples < 2 ? 700 : st.interval); });
+  }
+
+  /* ---------- top section ---------- */
+  function bar(label, segs, text) {
+    return '<div class="meter"><span class="ml">' + label + '</span><span class="br">[</span><div class="bar">' +
+      segs.map(function (s) {
+        return '<i style="width:' + Math.max(0, Math.min(100, s[0])).toFixed(2) + '%;--seg:var(--' + s[1] + ')"></i>';
+      }).join("") + '<span class="mv">' + text + '</span></div><span class="br">]</span></div>';
+  }
+  function renderTop() {
+    var h = "", c = info.cpuPct, m = info.mem;
+    if (c) c.slice(1).forEach(function (x, i) {
+      h += bar(String(i),
+        [[x.nice, "c-blue"], [x.user, "c-green"], [x.sys, "c-red"], [x.irq, "c-yellow"], [x.wait, "c-gray"]],
+        x.busy.toFixed(1) + "%");
+    });
+    var k = 1024, t = m.total;
+    h += bar("Mem", [[m.used / t * 100, "c-green"], [m.buffers / t * 100, "c-blue"], [m.cached / t * 100, "c-yellow"]],
+      fmtB(m.used * k) + "/" + fmtB(t * k));
+    h += bar("Swp", [[m.swapT ? m.swapU / m.swapT * 100 : 0, "c-red"]],
+      m.swapT ? fmtB(m.swapU * k) + "/" + fmtB(m.swapT * k) : "none");
+    $("meters").innerHTML = h;
+    $("sysinfo").innerHTML =
+      '<div><span class="k">Tasks:</span> <b>' + info.tasks + '</b>, <b class="c1">' + info.thr +
+      '</b> <span class="k">thr</span>, <b class="c1">' + info.kthr + '</b> <span class="k">kthr</span>; <b class="c2">' +
+      info.running + '</b> <span class="k">running</span></div>' +
+      '<div><span class="k">Load average:</span> <b>' + info.load[0] + '</b> <b>' + info.load[1] +
+      '</b> <b class="dim">' + info.load[2] + '</b></div>' +
+      '<div><span class="k">Uptime:</span> <b>' + fmtUp(info.up) + '</b></div>';
+  }
+
+  function drawGraph() {
+    var cv = $("hist"), dpr = window.devicePixelRatio || 1;
+    var w = cv.clientWidth, h = cv.clientHeight;
+    if (!w || !h) return;
+    cv.width = w * dpr; cv.height = h * dpr;
+    var g = cv.getContext("2d"), cs = getComputedStyle(document.documentElement);
+    g.scale(dpr, dpr);
+    g.strokeStyle = cs.getPropertyValue("--card-border"); g.lineWidth = 1;
+    [0, 25, 50, 75, 100].forEach(function (p) {
+      var y = Math.round(h - 1 - p / 100 * (h - 2)) + .5;
+      g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke();
+    });
+    function line(arr, color) {
+      if (arr.length < 2) return;
+      g.strokeStyle = cs.getPropertyValue(color); g.lineWidth = 2; g.beginPath();
+      arr.forEach(function (v, i) {
+        var x = w - (arr.length - 1 - i) * (w / (HIST_MAX - 1)), y = h - 1 - Math.min(100, v) / 100 * (h - 2);
+        if (i) g.lineTo(x, y); else g.moveTo(x, y);
+      });
+      g.stroke();
+    }
+    line(hist.mem, "--c-purple");
+    line(hist.cpu, "--c-green");
+    $("hist-note").textContent = "last " + Math.round(HIST_MAX * st.interval / 60000 * 10) / 10 + " min, 0–100%";
+  }
+
+  /* ---------- table ---------- */
+  function buildHead() {
+    $("head").innerHTML = COLS.map(function (c) {
+      return '<th data-k="' + c.k + '" class="' + (c.num ? "num" : "") + (st.sort === c.k ? " on" : "") + '">' +
+        c.t + (st.sort === c.k ? (st.dir < 0 ? " ▼" : " ▲") : "") + "</th>";
+    }).join("") + "<th></th>";
+  }
+  function sortVal(p, k) {
+    return (k === "cmd" || k === "user") ? p[k].toLowerCase() : p[k];
+  }
+  function canKill(p) { return admin || (myUid !== null && p.uid === myUid); }
+
+  function renderTable() {
+    if (mouseInRows) { pendingRender = true; return; }
+    pendingRender = false;
+    var f = st.filter.trim().toLowerCase(), k = st.sort, dir = st.dir;
+    var list = f ? procs.filter(function (p) {
+      return p.comm.toLowerCase().indexOf(f) >= 0 || p.cmd.toLowerCase().indexOf(f) >= 0;
+    }) : procs.slice();
+    list.sort(function (a, b) {
+      var x = sortVal(a, k), y = sortVal(b, k);
+      var c = typeof x === "string" ? x.localeCompare(y) : x - y;
+      return c !== 0 ? c * dir : a.pid - b.pid;
+    });
+    $("rows").innerHTML = list.map(function (p) {
+      var ok = canKill(p);
+      return '<tr class="' + (p.kt ? "kt" : "") + '"><td class="num">' + p.pid + "</td><td>" + esc(p.user) +
+        '</td><td class="num">' + p.pri + '</td><td class="num">' + p.nice + '</td><td class="num">' + fmtB(p.virt) +
+        '</td><td class="num">' + fmtB(p.res) + "</td><td>" + esc(p.state) + '</td><td class="num' +
+        (p.cpu >= 50 ? " hi" : "") + '">' + p.cpu.toFixed(1) + '</td><td class="num">' + p.mem.toFixed(1) +
+        '</td><td class="num">' + fmtTime(p.time) + '</td><td class="cmd" title="' + esc(p.cmd) + '">' + esc(p.cmd) +
+        '</td><td class="act"><button class="kill" data-pid="' + p.pid + '"' + (ok ? "" : " disabled") +
+        ' title="' + (ok ? "Send a signal to this process" : "Owned by " + esc(p.user) + ". Turn on Administrative access to signal it.") +
+        '" aria-label="Terminate ' + esc(p.comm) + " (" + p.pid + ')">' + XICON + "</button></td></tr>";
+    }).join("");
+    $("count").textContent = list.length + " of " + procs.length + " processes";
+  }
+
+  /* ---------- signal dialog ---------- */
+  function openDialog(p) {
+    target = p;
+    $("dlg-target").textContent = p.comm + " (PID " + p.pid + ", user " + p.user + ")";
+    $("dlg-err").textContent = "";
+    $("dlg-send").disabled = false;
+    $("dlg-sig").value = "15";
+    $("dlg").showModal();
+    $("dlg-sig").focus();
+  }
+  function send() {
+    var sel = $("dlg-sig").selectedOptions[0];
+    if (!sel || !target) return;
+    var name = sel.dataset.name, pid = target.pid;
+    $("dlg-send").disabled = true;
+    cockpit.spawn(["kill", "-s", name, "--", String(pid)], { superuser: "try", err: "message" }).then(function () {
+      $("dlg").close();
+      $("msg").textContent = "Sent SIG" + name + " to PID " + pid + " (" + target.comm + ").";
+      setTimeout(function () { $("msg").textContent = ""; }, 5000);
+      setTimeout(tick, 400);
+    }, function (ex) {
+      $("dlg-err").textContent = "Failed: " + ex.message;
+      $("dlg-send").disabled = false;
+    });
+  }
+
+  /* ---------- wiring ---------- */
+  $("dlg-sig").innerHTML = SIGNALS.map(function (s) {
+    var n = String(s[1]);
+    return '<option value="' + n + '" data-name="' + s[0] + '"' + (n === "15" ? " selected" : "") + ">" +
+      (n.length < 2 ? "\u00a0" : "") + n + "\u00a0SIG" + s[0] + "</option>";
+  }).join("");
+  $("dlg-cancel").addEventListener("click", function () { $("dlg").close(); });
+  $("dlg-send").addEventListener("click", send);
+
+  $("rows").addEventListener("click", function (e) {
+    var b = e.target.closest("button.kill");
+    if (!b || b.disabled) return;
+    var pid = parseInt(b.dataset.pid, 10);
+    var p = procs.filter(function (x) { return x.pid === pid; })[0];
+    if (p) openDialog(p);
+  });
+  // Don't swap the rows out from under the pointer mid-click.
+  $("rows").addEventListener("mousedown", function () { mouseInRows = true; });
+  document.addEventListener("mouseup", function () {
+    if (mouseInRows) { mouseInRows = false; if (pendingRender) renderTable(); }
+  });
+
+  $("head").addEventListener("click", function (e) {
+    var th = e.target.closest("th[data-k]");
+    if (!th) return;
+    var k = th.dataset.k;
+    if (st.sort === k) st.dir = -st.dir;
+    else { st.sort = k; st.dir = (k === "cmd" || k === "user" || k === "state") ? 1 : -1; }
+    buildHead();
+    renderTable();
+  });
+  $("filter").addEventListener("input", function (e) { st.filter = e.target.value; renderTable(); });
+  $("pause").addEventListener("click", function () {
+    st.paused = !st.paused;
+    $("pause").textContent = st.paused ? "Resume" : "Pause";
+    if (!st.paused) tick();
+  });
+  $("interval").addEventListener("change", function (e) { st.interval = parseInt(e.target.value, 10); tick(); });
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) tick(); });
+  window.addEventListener("resize", drawGraph);
+
+  cockpit.user().then(function (u) { myUid = u.id; renderTable(); });
+  var perm = (typeof cockpit.permission === "function") ? cockpit.permission({ admin: true }) : null;
+  function onPerm() { admin = !!(perm && perm.allowed === true); renderTable(); }
+  if (perm) { perm.addEventListener("changed", onPerm); onPerm(); }
+
+  buildHead();
+  tick();
+})();
+</script>
+</body>
+</html>
