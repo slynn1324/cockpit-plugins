@@ -1,0 +1,12 @@
+{
+  "name": "compose-validator-build",
+  "private": true,
+  "description": "Regenerates ../compose-validate.js from the Compose Specification JSON Schema",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "ajv": "^8.17.1",
+    "esbuild": "^0.24.0"
+  }
+}

@@ -29,4 +29,12 @@ A simplified samba plugin, that provides direct text based management of the /et
 
 It creates and manages backups, verifies the file format on save, and allows to restart the smbd service.
 
+### task-manager
 
+htop, for cockpit
+
+### podman-compose
+
+An opinionated podman-compose iterface.  
+
+Expects a directory of projects (default ~/podman/<project-name>), and is server-side configurable in config.json.  Allows for authoring a compose file, and starting and stopping stacks and containers, as well as logging and terminal access to containers.

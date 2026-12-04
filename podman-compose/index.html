@@ -1,0 +1,1132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Podman Projects</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script src="../base1/cockpit.js"></script>
+  <link rel="stylesheet" href="xterm.css">
+  <script src="xterm.js"></script>
+  <script src="addon-fit.js"></script>
+  <script src="js-yaml.min.js"></script>
+  <script src="compose-validate.js"></script>
+
+  <style>
+    :root {
+      --page-bg:#f0f0f0; --panel-bg:#fff; --panel-border:#c7c7c7; --card-border:#d2d2d2;
+      --text:#151515; --text-subtle:#4d4d4d; --primary:#0066cc; --primary-hov:#004d99; --danger:#b1380b;
+      --head-bg:#fafafa; --row-hover:#f5f5f5; --row-sel:#e7f1fa; --input-bg:#fff;
+      --ok-bg:#e6f4e0; --ok-fg:#1e4f18; --bad-bg:#fce3e3; --bad-fg:#a30000;
+      --off-bg:#e0e0e0; --off-fg:#4d4d4d; --warn-bg:#fff3cd; --warn-fg:#73480b;
+      --radius:16px; --gap:16px; color-scheme:light;
+    }
+    html.pf-v6-theme-dark {
+      --page-bg:#151515; --panel-bg:#1f1f1f; --panel-border:#4d4d4d; --card-border:#4d4d4d;
+      --text:#e0e0e0; --text-subtle:#a3a3a3; --primary:#92c5f9; --primary-hov:#b9dafc; --danger:#f4784a;
+      --head-bg:#292929; --row-hover:#292929; --row-sel:#1f3347; --input-bg:#151515;
+      --ok-bg:#1e3a1a; --ok-fg:#b8e6a8; --bad-bg:#4a1a1a; --bad-fg:#ffb3b3;
+      --off-bg:#383838; --off-fg:#c7c7c7; --warn-bg:#42340f; --warn-fg:#ffe08a;
+      color-scheme:dark;
+    }
+    * { box-sizing:border-box; }
+    html, body { height:100%; margin:0; }
+    body { background:var(--page-bg); color:var(--text); font-size:14px; line-height:1.5;
+      font-family:"RedHatText","Red Hat Text",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; }
+    .page { height:100%; padding:var(--gap); display:flex; }
+    .page-main-container { flex:1; min-width:0; display:flex; flex-direction:column; background:var(--panel-bg);
+      border:1px solid var(--panel-border); border-radius:var(--radius); overflow:hidden; }
+    .page-main { flex:1; min-height:0; overflow:auto; padding:24px; display:flex; flex-direction:column; gap:16px; }
+    .page-main > * { flex-shrink:0; }
+    h1.title { margin:0; font-size:1.75rem; font-weight:500; line-height:1.3;
+      font-family:"RedHatDisplay","Red Hat Display","RedHatText",system-ui,sans-serif; }
+    .subtle { color:var(--text-subtle); }
+    code, .mono, textarea, pre { font-family:ui-monospace,"Red Hat Mono",Menlo,Consolas,monospace; }
+
+    .card { border:1px solid var(--card-border); border-radius:12px; overflow:clip; }
+    .card-head { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;
+      padding:14px 20px; border-bottom:1px solid var(--card-border); }
+    .card-title { margin:0; font-size:1.125rem; font-weight:500; }
+    .card-body { padding:16px 20px; }
+    .actions { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+
+    table { border-collapse:collapse; width:100%; }
+    th { text-align:left; padding:8px 16px; background:var(--head-bg); border-bottom:1px solid var(--card-border); font-weight:600; white-space:nowrap; }
+    td { padding:8px 16px; border-bottom:1px solid var(--card-border); vertical-align:middle; }
+    tbody tr:last-child td { border-bottom:0; }
+    tr.proj { cursor:pointer; }
+    tr.proj:hover { background:var(--row-hover); }
+    tr.proj.sel { background:var(--row-sel); }
+    td.acts { text-align:right; white-space:nowrap; }
+    .pn { font-weight:600; }
+    .empty { padding:24px 20px; color:var(--text-subtle); }
+
+    .label { display:inline-block; padding:1px 10px; border-radius:999px; font-size:13px; font-weight:500;
+      background:var(--off-bg); color:var(--off-fg); white-space:nowrap; }
+    .label.ok { background:var(--ok-bg); color:var(--ok-fg); }
+    .label.bad { background:var(--bad-bg); color:var(--bad-fg); }
+    .label.warn { background:var(--warn-bg); color:var(--warn-fg); }
+
+    button { font:inherit; cursor:pointer; padding:6px 16px; border-radius:999px; border:1px solid var(--primary);
+      background:transparent; color:var(--primary); }
+    button.sm { padding:2px 12px; }
+    button.primary { background:var(--primary); color:#fff; }
+    html.pf-v6-theme-dark button.primary, html.pf-v6-theme-dark button.solid { color:#151515; }
+    button.primary:hover:not(:disabled) { background:var(--primary-hov); }
+    button.danger { border-color:var(--danger); color:var(--danger); }
+    button.solid { background:var(--danger); border-color:var(--danger); color:#fff; }
+    button:disabled { opacity:.4; cursor:not-allowed; }
+    button.pending:disabled { opacity:.8; cursor:progress; }
+    button:focus-visible, input:focus-visible, textarea:focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
+
+    .tabs { display:flex; gap:4px; padding:0 12px; border-bottom:1px solid var(--card-border); }
+    .tab { border:0; border-bottom:2px solid transparent; border-radius:0; padding:10px 14px; color:var(--text-subtle); }
+    .tab.on { color:var(--primary); border-bottom-color:var(--primary); }
+
+    textarea { width:100%; min-height:420px; resize:vertical; font-size:13px; line-height:1.5; tab-size:2;
+      background:var(--input-bg); color:var(--text); border:1px solid var(--card-border); border-radius:8px; padding:12px; white-space:pre; }
+    input[type=text] { width:100%; font:inherit; color:var(--text); background:var(--input-bg);
+      border:1px solid var(--card-border); border-radius:8px; padding:6px 10px; }
+    pre#out, pre#log { margin:0; max-height:520px; overflow:auto; padding:12px; font-size:12.5px; white-space:pre-wrap;
+      background:#000; color:#d4d4d4; border:1px solid #444; border-radius:8px; }
+    pre#out { max-height:380px; min-height:140px; }
+    pre#out:empty::before { content:attr(data-empty); color:#8a8a8a; }
+    .alert { margin-top:12px; padding:10px 14px; border-radius:8px; white-space:pre-wrap; }
+    .alert.ok { background:var(--ok-bg); color:var(--ok-fg); }
+    .alert.bad { background:var(--bad-bg); color:var(--bad-fg); }
+    .alert.warn { background:var(--warn-bg); color:var(--warn-fg); }
+    .alert:empty { display:none; }
+    .term-wrap { height:460px; padding:8px; background:#000; border:1px solid #444; border-radius:8px; overflow:hidden; }
+    .term-wrap > div { height:100%; }
+    .dot { color:#3e8635; font-size:10px; vertical-align:middle; }
+    .spin { display:inline-block; width:12px; height:12px; margin-left:6px; vertical-align:-2px; border-radius:50%;
+      border:2px solid var(--card-border); border-top-color:var(--primary); animation:spin .8s linear infinite; }
+    @keyframes spin { to { transform:rotate(360deg); } }
+    @media (prefers-reduced-motion:reduce) { .spin { animation-duration:2.4s; } }
+    .alert.pane-msg { margin:12px 20px 0; }
+    [hidden] { display:none !important; }
+
+    dialog { border:1px solid var(--panel-border); border-radius:16px; background:var(--panel-bg); color:var(--text);
+      padding:24px; width:min(480px,92vw); }
+    dialog::backdrop { background:rgba(0,0,0,.5); }
+    dialog h2 { margin:0 0 8px; font-size:1.25rem; font-weight:500; }
+    dialog p { margin:8px 0; }
+    dialog label { display:block; margin-bottom:6px; font-weight:500; }
+    #new-path { word-break:break-all; }
+    dialog label.chk { display:flex; gap:8px; align-items:flex-start; margin:12px 0; }
+    .dlg-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:16px; }
+    @media (max-width:768px) { :root { --gap:0px; --radius:0px; } .page-main-container { border-left:0; border-right:0; } }
+  </style>
+
+  <script>
+    (function () {
+      function apply() {
+        var s = "auto";
+        try { s = window.localStorage.getItem("shell:style") || "auto"; } catch (e) {}
+        var dark = s === "dark" || (s === "auto" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.classList.toggle("pf-v6-theme-dark", dark);
+      }
+      apply();
+      window.addEventListener("storage", apply);
+      window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", apply);
+    })();
+  </script>
+</head>
+
+<body>
+<div class="page"><div class="page-main-container"><main class="page-main">
+
+  <div>
+    <h1 class="title">Podman Projects</h1>
+    <div class="subtle">Compose projects in <code id="sub-path">~/podman/&lt;project&gt;/compose.yaml</code>, managed with <code>podman compose</code></div>
+  </div>
+
+  <div id="err" class="alert bad" style="margin-top:0"></div>
+  <div id="msg" class="alert ok" style="margin-top:0"></div>
+
+  <section class="card">
+    <div class="card-head">
+      <h2 class="card-title">Projects</h2>
+      <div class="actions">
+        <button id="btn-refresh">Refresh</button>
+        <button id="btn-new" class="primary">New project</button>
+      </div>
+    </div>
+    <div id="empty" class="empty" hidden>No projects yet. Click “New project” to create one.</div>
+    <table id="ptable" hidden>
+      <thead><tr><th>Project</th><th>Status</th><th>Containers</th><th></th></tr></thead>
+      <tbody id="prow"></tbody>
+    </table>
+  </section>
+
+  <section id="detail" class="card" hidden>
+    <div class="card-head">
+      <div><h2 class="card-title" id="d-title"></h2><div class="subtle mono" id="d-path"></div></div>
+    </div>
+    <div class="tabs">
+      <button class="tab on" data-tab="containers">Containers</button>
+      <button class="tab" data-tab="editor">Compose file</button>
+      <button class="tab" id="tab-logs" data-tab="logs" hidden>Logs</button>
+      <button class="tab" id="tab-shell" data-tab="shell" hidden>Shell</button>
+    </div>
+
+    <div id="pane-containers">
+      <div id="c-msg" class="alert pane-msg" data-extra="pane-msg"></div>
+      <div id="c-empty" class="empty" hidden>No containers for this project. Click Up to start it.</div>
+      <table id="ctable" hidden>
+        <thead><tr><th>Name</th><th>Service</th><th>Image</th><th>State</th><th>Status</th><th>Ports</th><th></th></tr></thead>
+        <tbody id="crow"></tbody>
+      </table>
+    </div>
+
+    <div id="pane-editor" class="card-body" hidden>
+      <div class="actions" style="justify-content:space-between;margin-bottom:12px">
+        <span class="subtle"><span id="ed-name"></span> <span id="dirty"></span></span>
+        <div class="actions">
+          <button id="btn-reload">Reload from disk</button>
+          <button id="btn-validate">Validate</button>
+          <button id="btn-saveanyway" class="danger" hidden>Save anyway</button>
+          <button id="btn-save" class="primary" disabled>Save</button>
+        </div>
+      </div>
+      <textarea id="editor" spellcheck="false" aria-label="Compose file" disabled></textarea>
+      <div id="ed-msg" class="alert"></div>
+      <p class="subtle">Saving checks the file against the Compose Specification schema (which catches misspelled keys) and <code>podman compose config</code>. It does not change running containers; click <strong>Up</strong> to apply your changes.</p>
+    </div>
+
+    <div id="pane-logs" class="card-body" hidden>
+      <div class="actions" style="justify-content:space-between;margin-bottom:8px">
+        <span class="subtle mono" id="log-title"></span>
+        <div class="actions"><span class="subtle" id="log-state"></span><button id="btn-log-stop" class="danger">Stop</button></div>
+      </div>
+      <pre id="log"></pre>
+      <p class="subtle">Following live. Logs keep following in the background until you click Stop, or you refresh or leave the page.</p>
+    </div>
+
+    <div id="pane-shell" class="card-body" hidden>
+      <div class="actions" style="justify-content:space-between;margin-bottom:8px">
+        <span class="subtle mono" id="term-title"></span>
+        <button id="btn-shell-close" class="danger">Disconnect</button>
+      </div>
+      <div id="term" class="term-wrap"></div>
+      <p class="subtle">Shells keep running in the background while you switch tabs or projects. They end when you disconnect, or you refresh or leave the page.</p>
+    </div>
+  </section>
+
+  <section id="out-card" class="card">
+    <div class="card-head">
+      <div>
+        <h2 class="card-title">Output</h2>
+        <div class="subtle" id="out-status">No commands run yet.</div>
+      </div>
+      <div class="actions">
+        <span class="spin" id="spin-out" hidden title="A command is running"></span>
+        <button id="btn-out-clear">Clear</button>
+      </div>
+    </div>
+    <div class="card-body">
+      <pre id="out" data-empty="Command output appears here."></pre>
+    </div>
+  </section>
+
+</main></div></div>
+
+<dialog id="dlg-new">
+  <h2>New project</h2>
+  <label for="new-name">Project name</label>
+  <input id="new-name" type="text" autocomplete="off" spellcheck="false" placeholder="my-app">
+  <p class="subtle mono" id="new-path">~/podman/&lt;name&gt;/compose.yaml</p>
+  <div id="new-err" class="alert bad"></div>
+  <div class="dlg-actions"><button id="new-cancel">Cancel</button><button id="new-create" class="primary" disabled>Create</button></div>
+</dialog>
+
+<dialog id="dlg-del">
+  <h2>Delete project</h2>
+  <p>This permanently deletes <code id="del-path"></code> <strong>including every file in it</strong>, such as bind-mounted data and your compose file. It cannot be undone.</p>
+  <label class="chk"><input id="del-down" type="checkbox" checked>
+    <span>Stop and remove this project’s containers first (<code>podman compose down</code>). If this fails, nothing is deleted.</span></label>
+  <p>Type <strong id="del-name"></strong> to confirm:</p>
+  <input id="del-confirm" type="text" autocomplete="off" spellcheck="false">
+  <div id="del-err" class="alert bad"></div>
+  <div class="dlg-actions"><button id="del-cancel">Cancel</button><button id="del-go" class="solid" disabled>Delete project</button></div>
+</dialog>
+
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+
+  var LIST_SCRIPT =
+    'd="$1"; [ -d "$d" ] || exit 0; for p in "$d"/*/; do [ -d "$p" ] || continue; n=$(basename "$p"); f=""; ' +
+    'for c in compose.yaml compose.yml docker-compose.yaml docker-compose.yml; do if [ -f "$p$c" ]; then f=$c; break; fi; done; ' +
+    'echo "$n|$f"; done';
+
+  var TEMPLATE = `services:
+  debian:
+    image: debian:latest
+    restart: unless-stopped
+#    ports:
+#         - "8080:80"
+    entrypoint: ["/bin/sleep", "inf"]
+`;
+
+  var DEFAULT_DIR = "$HOME/podman";
+  var cfgWarn = "";
+  var home = null, base = null, baseDisp = "~/podman", projects = [], containers = [], selected = null;
+  var efile = null, tag = null, original = "";
+  var tblDown = false, pendingRender = false, msgTimer = null;
+
+  /* ---------- helpers ---------- */
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function norm(s) { return String(s).toLowerCase().replace(/[^a-z0-9_-]/g, ""); }
+  function dirOf(name) { return base + "/" + name; }
+  function pd(name) { return baseDisp + "/" + name; }
+  /* Expand ~, $HOME and ${HOME} at the start of the configured path; relative paths are under $HOME. */
+  function expandDir(v) {
+    v = String(v || "").trim().replace(/^(\$\{HOME\}|\$HOME|~)(?=\/|$)/, home);
+    if (v.charAt(0) !== "/") v = home + "/" + v;
+    v = v.replace(/\/+/g, "/").replace(/\/$/, "");
+    return v || null;
+  }
+  function showDir(d) { return d === home ? "~" : d.indexOf(home + "/") === 0 ? "~" + d.slice(home.length) : d; }
+  async function loadConfig() {
+    var v = DEFAULT_DIR;
+    try {
+      var res = await fetch("config.json", { cache: "no-store" });
+      if (res.ok) {
+        var c = await res.json();
+        if (c && typeof c.containersDir === "string" && c.containersDir.trim()) v = c.containersDir;
+      } else if (res.status !== 404) {
+        throw new Error("HTTP " + res.status);
+      }
+    } catch (e) {
+      cfgWarn = "Could not read config.json (" + e.message + "); using the default " + DEFAULT_DIR + ".";
+    }
+    base = expandDir(v) || expandDir(DEFAULT_DIR);
+    baseDisp = showDir(base);
+    $("sub-path").textContent = baseDisp + "/<project>/compose.yaml";
+    $("new-path").textContent = baseDisp + "/<name>/compose.yaml";
+  }
+  function cur() { return projects.filter(function (p) { return p.name === selected; })[0] || null; }
+  /* Strip terminal control sequences from command output: color/style codes (ESC[4m, ESC[0m),
+     OSC sequences, stray control characters, and turn lone carriage returns into newlines. */
+  function clean(s) {
+    return String(s)
+      .replace(/\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)/g, "")      // OSC (window titles, hyperlinks)
+      .replace(/\u001b\[[0-9;?]*[ -\/]*[@-~]/g, "")                      // CSI (colors, cursor movement)
+      .replace(/\u001b[()][A-Za-z0-9]/g, "")                             // charset selection
+      .replace(/\r(?!\n)/g, "\n")
+      .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "");   // leftover control chars, keeps \t and \n
+  }
+  function msg(id, kind, text) {
+    var el = $(id);
+    el.className = "alert" + (el.dataset.extra ? " " + el.dataset.extra : "") + (kind ? " " + kind : "");
+    el.textContent = clean(text || "");
+  }
+  function flash(text) {
+    msg("msg", "ok", text);
+    $("msg").style.marginTop = "0";
+    clearTimeout(msgTimer);
+    msgTimer = setTimeout(function () { msg("msg", "", ""); }, 6000);
+  }
+  /* Always resolves to {ok, out, ex}. */
+  function run(argv, opts) {
+    return new Promise(function (resolve) {
+      cockpit.spawn(argv, opts || {}).then(
+        function (out) { resolve({ ok: true, out: out || "" }); },
+        function (ex, data) { resolve({ ok: false, out: data || "", ex: ex }); });
+    });
+  }
+  function p2(thenable) {
+    return new Promise(function (res, rej) { thenable.then(res, rej); });
+  }
+
+  /* ---------- data ---------- */
+  function containersOf(p) {
+    var dir = dirOf(p.name);
+    return containers.filter(function (c) {
+      var l = c.Labels || {};
+      var pn = l["com.docker.compose.project"] || l["io.podman.compose.project"];
+      var wd = l["com.docker.compose.project.working_dir"];
+      return (wd && wd === dir) || (pn && norm(pn) === norm(p.name));
+    });
+  }
+
+  async function refresh() {
+    if (home === null) return;
+    var l = await run(["bash", "-c", LIST_SCRIPT, "bash", base], { err: "message" });
+    var c = await run(["podman", "ps", "-a", "--format", "json"], { err: "message" });
+    var errs = [];
+    if (l.ok) {
+      projects = l.out.split("\n").filter(Boolean).map(function (line) {
+        var i = line.lastIndexOf("|");
+        return { name: line.slice(0, i), file: line.slice(i + 1) };
+      }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+    } else errs.push("Could not list projects: " + l.ex.message);
+    if (l.ok) {
+      logs.forEach(function (x) { if (!projects.some(function (q) { return q.name === x.project; })) closeLogSession(x, true); });
+      shells.forEach(function (x) { if (!projects.some(function (q) { return q.name === x.project; })) closeShellSession(x, true); });
+    }
+    if (c.ok) {
+      try { containers = JSON.parse(c.out || "[]") || []; }
+      catch (e) { containers = []; errs.push("Could not parse podman output."); }
+    } else { containers = []; errs.push("Could not query podman: " + c.ex.message); }
+    if (cfgWarn) errs.unshift(cfgWarn);
+    msg("err", errs.length ? "bad" : "", errs.join("\n"));
+    $("err").style.marginTop = "0";
+    renderProjects(false);
+    renderContainers();
+    var p = cur();
+    if (selected && !p) { selected = null; $("detail").hidden = true; }
+    updateSessionTabs();
+  }
+
+  /* ---------- rendering ---------- */
+  function statusOf(p, cs) {
+    var n = cs.length, r = cs.filter(function (c) { return c.State === "running"; }).length;
+    if (!p.file) return ["No compose file", "warn", r, n];
+    if (n === 0) return ["Down", "", r, n];
+    if (r === n) return ["Running", "ok", r, n];
+    if (r === 0) return ["Stopped", cs.some(function (c) { return c.State === "exited" && c.ExitCode; }) ? "bad" : "", r, n];
+    return ["Partial", "warn", r, n];
+  }
+
+  function renderProjects(force) {
+    if (tblDown && !force) { pendingRender = true; return; }
+    pendingRender = false;
+    $("empty").hidden = projects.length > 0;
+    $("ptable").hidden = projects.length === 0;
+    $("prow").innerHTML = projects.map(function (p) {
+      var cs = containersOf(p), s = statusOf(p, cs), n = esc(p.name);
+      return '<tr class="proj' + (p.name === selected ? " sel" : "") + '" data-name="' + n + '">' +
+        '<td><span class="pn">' + n + '</span></td>' +
+        '<td><span class="label ' + s[1] + '">' + s[0] + '</span></td>' +
+        '<td>' + (s[3] ? s[2] + " / " + s[3] + " running" : "–") + '</td>' +
+        '<td class="acts">' +
+        abtn("up:" + p.name, ' data-act="up" data-name="' + n + '"', "Up", "", !p.file) + ' ' +
+        abtn("down:" + p.name, ' data-act="down" data-name="' + n + '"', "Down", "", !p.file) + ' ' +
+        '<button class="sm" data-act="edit" data-name="' + n + '">Edit</button> ' +
+        abtn("del:" + p.name, ' data-act="del" data-name="' + n + '"', "Delete", "danger") +
+        '</td></tr>';
+    }).join("");
+  }
+
+  function fmtPorts(c) {
+    return (c.Ports || []).map(function (p) {
+      var cp = p.container_port + "/" + p.protocol;
+      return p.host_port ? (p.host_ip || "0.0.0.0") + ":" + p.host_port + "\u2192" + cp : cp;
+    }).join(", ");
+  }
+
+  /* Per-container buttons depend on state. Start/Stop/Restart/Resume are queued like every other
+     command; a green dot marks a Logs or Shell session that is running in the background. */
+  function cbtns(st, cid, cn) {
+    var ids = ' data-cid="' + cid + '" data-cname="' + cn + '"';
+    function act(a, label) { return abtn("c:" + a + ":" + cid, ' data-cact="' + a + '"' + ids, label); }
+    var dot = ' <span class="dot" title="Running in the background">\u25CF</span>';
+    var lg = logs.get(cid), sh = shells.get(cid);
+    var h = '<button class="sm" data-cact="logs"' + ids + '>Logs' + (lg && lg.proc ? dot : "") + '</button> ';
+    if (st === "running")
+      h += '<button class="sm" data-cact="shell"' + ids + '>Shell' + (sh && !sh.ended ? dot : "") + '</button> ' +
+           act("stop", "Stop") + ' ' + act("restart", "Restart");
+    else if (st === "paused")
+      h += act("unpause", "Resume") + ' ' + act("stop", "Stop");
+    else
+      h += act("start", "Start");
+    return h;
+  }
+
+  function renderContainers(force) {
+    if (tblDown && !force) { pendingRender = true; return; }
+    var p = cur();
+    if (!p) return;
+    var cs = containersOf(p);
+    $("c-empty").hidden = cs.length > 0;
+    $("ctable").hidden = cs.length === 0;
+    $("crow").innerHTML = cs.map(function (c) {
+      var l = c.Labels || {}, st = c.State || "";
+      var cid = esc(c.Id), cn = esc((c.Names || [])[0] || String(c.Id).slice(0, 12));
+      var cls = st === "running" ? "ok" : (st === "exited" && c.ExitCode) ? "bad" : (st === "paused" || st === "restarting") ? "warn" : "";
+      return "<tr><td class=\"mono\">" + esc((c.Names || [])[0] || String(c.Id).slice(0, 12)) + "</td><td>" +
+        esc(l["com.docker.compose.service"] || l["io.podman.compose.service"] || "") + "</td><td class=\"mono\">" +
+        esc(c.Image || "") + '</td><td><span class="label ' + cls + '">' + esc(st) + "</span></td><td>" +
+        esc(c.Status || "") + "</td><td class=\"mono\">" + esc(fmtPorts(c)) + "</td>" +
+        '<td class="acts">' + cbtns(st, cid, cn) + "</td></tr>";
+    }).join("");
+  }
+
+  function setTab(t) {
+    Array.prototype.forEach.call(document.querySelectorAll(".tab"), function (b) {
+      b.classList.toggle("on", b.dataset.tab === t);
+    });
+    ["containers", "editor", "logs", "shell"].forEach(function (x) { $("pane-" + x).hidden = x !== t; });
+    if (t === "logs") renderLogView();
+    if (t === "shell") renderShellView();
+  }
+
+  function select(name, tab) {
+    if (selected === name) { if (tab) setTab(tab); return; }
+    if (selected && isDirty() && !window.confirm("Discard unsaved changes to the compose file of " + selected + "?")) return;
+    selected = name;
+    var p = cur();
+    $("detail").hidden = false;
+    msg("c-msg", "", "");
+    $("d-title").textContent = name;
+    $("d-path").textContent = pd(name) + "/" + (p && p.file ? p.file : "compose.yaml");
+    setTab(tab || "containers");
+    updateSessionTabs();
+    renderProjects(true);
+    renderContainers();
+    loadEditor();
+  }
+
+  /* ---------- command queue and output box ----------
+     Every command the page starts (compose up/down, container start/stop/restart/resume, and the
+     steps of deleting a project) goes through this queue, so only one runs at a time. Output builds
+     up in one scrolling buffer with a divider line, showing the command, before each run. */
+  var queue = [], current = null, outText = "", outPending = false, everRan = false;
+  var OUT_MAX = 400000, OUT_KEEP = 300000, RULE_WIDTH = 72;
+
+  /* Actions that are queued or running, by key ("up:<project>", "down:<project>", "del:<project>",
+     "c:<action>:<container id>"). Their buttons show a spinner and stay disabled, so the same action
+     can't be queued twice for the same project or container. */
+  var pend = {};
+  function isPending(key) { return !!pend[key]; }
+  function renderActions() { renderProjects(false); renderContainers(false); }
+  function pendAdd(key) { pend[key] = (pend[key] || 0) + 1; renderActions(); }
+  function pendDel(key) { if (--pend[key] <= 0) delete pend[key]; renderActions(); }
+  function abtn(key, attrs, label, cls, forceDisabled) {
+    var on = isPending(key);
+    return '<button class="sm' + (cls ? " " + cls : "") + (on ? " pending" : "") + '"' + attrs +
+           (on || forceDisabled ? " disabled" : "") + (on ? ' aria-busy="true"' : "") + '>' + label +
+           (on ? '<span class="spin" aria-hidden="true"></span>' : "") + '</button>';
+  }
+
+  function stamp() {
+    var d = new Date();
+    function z(n) { return (n < 10 ? "0" : "") + n; }
+    return z(d.getHours()) + ":" + z(d.getMinutes()) + ":" + z(d.getSeconds());
+  }
+  function outFlush() {
+    outPending = false;
+    var el = $("out");
+    var atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 24;
+    el.textContent = outText;
+    if (atBottom) el.scrollTop = el.scrollHeight;       // keep following unless the user scrolled up
+  }
+  function outAppend(str) {
+    outText += str;
+    if (outText.length > OUT_MAX) {
+      outText = outText.slice(-OUT_KEEP);
+      outText = outText.slice(outText.indexOf("\n") + 1);   // restart on a line boundary
+    }
+    if (!outPending) { outPending = true; requestAnimationFrame(outFlush); }
+  }
+  function outHeader(job) {
+    var left = "─── [" + stamp() + "]" + (job.project ? " " + job.project : "") + " ";
+    var rule = left + "─".repeat(Math.max(3, RULE_WIDTH - left.length));
+    return (outText ? "\n" : "") + rule + "\n" + (job.cwd ? "$ cd " + job.cwd + "\n" : "") + "$ " + job.label + "\n";
+  }
+  function renderQueueStatus() {
+    $("spin-out").hidden = !current;
+    var t = current ? "Running: " + current.label + (current.project ? " (" + current.project + ")" : "")
+                    : (everRan ? "Idle" : "No commands run yet.");
+    if (queue.length) t += " · " + queue.length + " queued";
+    $("out-status").textContent = t;
+    $("out-status").title = queue.length
+      ? "Queued: " + queue.map(function (j) { return j.label + (j.project ? " (" + j.project + ")" : ""); }).join(", ") : "";
+  }
+
+  /* job: {project, label, argv, opts, cwd}. Resolves {ok, out, message} when the command has finished. */
+  function enqueue(job) {
+    if (job.key && isPending(job.key))                    // already queued or running: don't add it again
+      return Promise.resolve({ ok: false, out: "", message: "already queued", skipped: true });
+    return new Promise(function (resolve) {
+      job.resolve = resolve;
+      if (job.key) pendAdd(job.key);
+      queue.push(job);
+      renderQueueStatus();
+      pump();
+    });
+  }
+
+  function pump() {
+    if (current || !queue.length) return;
+    var job = current = queue.shift();
+    job.t0 = Date.now();
+    job.out = "";
+    everRan = true;
+    renderQueueStatus();
+    outAppend(outHeader(job));
+    $("out-card").scrollIntoView({ block: "nearest", behavior: "smooth" });
+
+    function finish(ok, message) {
+      if (current !== job) return;
+      if (outText && !outText.endsWith("\n")) outAppend("\n");
+      var secs = ((Date.now() - job.t0) / 1000).toFixed(1);
+      outAppend((ok ? "✔ Finished" : "✖ Failed: " + message) + " (" + secs + " s)\n");
+      current = null;
+      renderQueueStatus();
+      job.resolve({ ok: ok, out: job.out, message: message || "" });
+      // Keep the button locked until the refreshed state is on screen, so a stale row can't be clicked again.
+      var release = function () { if (job.key) pendDel(job.key); };
+      refresh().then(release, release);
+      pump();
+    }
+
+    var o = { err: "out" };
+    Object.keys(job.opts || {}).forEach(function (k) { o[k] = job.opts[k]; });
+    var proc;
+    try { proc = cockpit.spawn(job.argv, o); }
+    catch (e) { finish(false, (e && e.message) || String(e)); return; }
+    proc.stream(function (d) {
+      var c = clean(d);
+      job.out = (job.out + c).slice(-20000);
+      outAppend(c);
+    });
+    proc.then(function () { finish(true); },
+              function (ex) { finish(false, (ex && ex.message) || "command failed"); });
+  }
+
+  function runCompose(name, args) {
+    enqueue({ key: args[0] + ":" + name, project: name, label: "podman compose " + args.join(" "), cwd: pd(name),
+              argv: ["podman", "compose"].concat(args), opts: { directory: dirOf(name) } });
+  }
+
+  /* ---------- background sessions: live logs and container shells ----------
+     Keyed by container id. They keep running until the user stops them, or the page is
+     refreshed or closed (which closes the Cockpit channels and ends the processes). */
+  var logs = new Map(), shells = new Map();
+  var view = { logs: {}, shell: {} };            // project name -> container id currently displayed
+
+  function sessionsFor(map, project) {
+    var a = [];
+    map.forEach(function (x) { if (x.project === project) a.push(x); });
+    return a;
+  }
+  function viewed(map, kind) {
+    var x = map.get(view[kind][selected]);
+    if (x && x.project === selected) return x;
+    var a = sessionsFor(map, selected);
+    if (!a.length) return null;
+    x = a[a.length - 1];
+    view[kind][selected] = x.id;
+    return x;
+  }
+  function updateSessionTabs() {
+    var l = sessionsFor(logs, selected), sh = sessionsFor(shells, selected);
+    $("tab-logs").hidden = !l.length;
+    $("tab-logs").textContent = l.length > 1 ? "Logs (" + l.length + ")" : "Logs";
+    $("tab-shell").hidden = !sh.length;
+    var vs = sh.length ? viewed(shells, "shell") : null;
+    $("tab-shell").textContent = sh.length > 1 ? "Shell (" + sh.length + ")" : (vs ? "Shell: " + vs.name : "Shell");
+    if ((!l.length && !$("pane-logs").hidden) || (!sh.length && !$("pane-shell").hidden)) setTab("containers");
+  }
+
+  /* ----- logs ----- */
+  function logViewed(x) { return !$("pane-logs").hidden && viewed(logs, "logs") === x; }
+
+  function renderLogView() {
+    var x = viewed(logs, "logs");
+    if (!x) return;
+    $("log-title").textContent = x.title;
+    $("log-state").textContent = x.state;
+    $("btn-log-stop").textContent = x.proc ? "Stop" : "Close";
+    var el = $("log");
+    el.textContent = x.text;
+    el.scrollTop = el.scrollHeight;
+  }
+
+  function appendLog(x, chunk) {
+    x.text += clean(chunk);
+    if (x.text.length > 400000) x.text = x.text.slice(-300000);
+    if (x.pending || !logViewed(x)) return;       // background sessions just buffer
+    x.pending = true;
+    requestAnimationFrame(function () {
+      x.pending = false;
+      if (!logViewed(x)) return;
+      var el = $("log"), atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 24;
+      el.textContent = x.text;
+      if (atBottom) el.scrollTop = el.scrollHeight;   // keep following unless the user scrolled up
+    });
+  }
+
+  function showLogs(x) {
+    view.logs[x.project] = x.id;
+    updateSessionTabs();
+    setTab("logs");
+    renderLogView();
+  }
+
+  function startLogs(id, name) {
+    var x = logs.get(id);
+    if (x && x.proc) { showLogs(x); return; }     // already following: just bring it up
+    if (x) closeLogSession(x, true);              // stopped/ended: replace with a fresh one
+    x = { id: id, name: name, project: selected, proc: null, text: "", pending: false,
+          title: "podman logs --follow --tail 300 " + name, state: "following\u2026" };
+    logs.set(id, x);
+    var proc = cockpit.spawn(["podman", "logs", "--follow", "--tail", "300", id], { err: "out" });
+    x.proc = proc;
+    proc.stream(function (d) { appendLog(x, d); });
+    function ended(text) {
+      if (x.proc !== proc) return;                // already stopped or replaced
+      x.proc = null;
+      x.state = text;
+      appendLog(x, "\n\u2014 " + text + " \u2014\n");
+      if (logViewed(x)) renderLogView();
+      renderContainers(false);
+    }
+    proc.then(function () { ended("stream ended (the container stopped)"); },
+              function (ex) { ended("ended: " + ex.message); });
+    showLogs(x);
+    renderContainers(true);
+  }
+
+  function stopLogSession(x) {
+    if (!x.proc) return;
+    var proc = x.proc;
+    x.proc = null;
+    try { proc.close("terminated"); } catch (e) {}
+    x.state = "stopped";
+    appendLog(x, "\n\u2014 stopped \u2014\n");
+    if (logViewed(x)) renderLogView();
+    renderContainers(true);
+  }
+
+  function closeLogSession(x, quiet) {
+    stopLogSession(x);
+    logs.delete(x.id);
+    if (view.logs[x.project] === x.id) delete view.logs[x.project];
+    if (quiet) return;
+    updateSessionTabs();
+    if (!$("pane-logs").hidden) renderLogView();
+    renderContainers(true);
+  }
+
+  /* ----- shells (xterm.js, local copy) ----- */
+  function renderShellView() {
+    var cur = viewed(shells, "shell");
+    shells.forEach(function (x) { x.el.style.display = (x === cur) ? "block" : "none"; });
+    if (!cur) return;
+    $("term-title").textContent = "podman exec -it " + cur.name + " /bin/sh";
+    $("btn-shell-close").textContent = cur.ended ? "Close" : "Disconnect";
+    setTimeout(function () {
+      try { cur.fit.fit(); cur.term.refresh(0, cur.term.rows - 1); cur.term.focus(); } catch (e) {}
+    }, 0);
+  }
+
+  function showShell(x) {
+    view.shell[x.project] = x.id;
+    updateSessionTabs();
+    setTab("shell");
+  }
+
+  function openShell(id, name) {
+    if (typeof Terminal === "undefined" || typeof FitAddon === "undefined") {
+      msg("c-msg", "bad", "The terminal component isn\u2019t loaded. Copy xterm.js, xterm.css and addon-fit.js next to index.html.");
+      return;
+    }
+    var x = shells.get(id);
+    if (x && !x.ended) { showShell(x); return; }  // already open: just bring it up
+    if (x) closeShellSession(x, true);
+    var term = new Terminal({
+      cursorBlink: true, fontSize: 13, scrollback: 5000,
+      fontFamily: 'ui-monospace, "Red Hat Mono", Menlo, Consolas, monospace',
+      theme: { background: "#000000", foreground: "#d4d4d4", cursor: "#ffffff", selectionBackground: "#4d4d4d" }
+    });
+    var fit = new FitAddon.FitAddon();
+    term.loadAddon(fit);
+    var el = document.createElement("div");
+    $("term").appendChild(el);
+    x = { id: id, name: name, project: selected, term: term, fit: fit, el: el, channel: null, ended: false };
+    shells.set(id, x);
+    showShell(x);                                 // the pane must be visible before the terminal is opened
+    term.open(el);
+    fit.fit();
+    var channel = cockpit.channel({
+      payload: "stream", pty: true, environ: ["TERM=xterm-256color"],
+      spawn: ["podman", "exec", "-it", id, "/bin/sh"]
+    });
+    x.channel = channel;
+    channel.addEventListener("message", function (ev, data) { if (shells.get(id) === x) term.write(data); });
+    channel.addEventListener("close", function (ev, options) {
+      if (shells.get(id) !== x) return;
+      x.ended = true;
+      term.write("\r\n\x1b[2m[session ended" + (options && options.message ? ": " + options.message : "") + "]\x1b[0m\r\n");
+      if (viewed(shells, "shell") === x) $("btn-shell-close").textContent = "Close";
+      renderContainers(false);
+    });
+    term.onData(function (d) { if (!x.ended) channel.send(d); });
+    term.onResize(function (sz) { if (!x.ended) channel.control({ window: { rows: sz.rows, cols: sz.cols } }); });
+    channel.control({ window: { rows: term.rows, cols: term.cols } });
+    term.focus();
+    renderContainers(true);
+  }
+
+  function closeShellSession(x, quiet) {
+    shells.delete(x.id);
+    if (view.shell[x.project] === x.id) delete view.shell[x.project];
+    x.ended = true;
+    try { if (x.channel) x.channel.close(); } catch (e) {}
+    try { x.term.dispose(); } catch (e) {}
+    x.el.remove();
+    if (quiet) return;
+    updateSessionTabs();
+    if (!$("pane-shell").hidden) renderShellView();
+    renderContainers(true);
+  }
+
+  function closeAllSessions() {
+    logs.forEach(function (x) { closeLogSession(x, true); });
+    shells.forEach(function (x) { closeShellSession(x, true); });
+  }
+
+  function containerAction(act, id, name) {
+    enqueue({ key: "c:" + act + ":" + id, project: selected, label: "podman " + act + " " + name, argv: ["podman", act, id], opts: {} });
+  }
+
+  /* ---------- compose file editor ---------- */
+  function isDirty() { return $("editor").value !== original; }
+  function updateDirty() {
+    $("btn-save").disabled = !isDirty();
+    $("dirty").textContent = isDirty() ? "(unsaved changes)" : "";
+  }
+  function edBusy(b) {
+    ["btn-reload", "btn-validate", "btn-saveanyway"].forEach(function (id) { $(id).disabled = b; });
+    $("btn-save").disabled = b || !isDirty();
+  }
+
+  function loadEditor() {
+    var p = cur();
+    if (!p) return Promise.resolve();
+    var file = p.file || "compose.yaml";
+    $("ed-name").textContent = file;
+    $("btn-saveanyway").hidden = true;
+    efile = cockpit.file(dirOf(p.name) + "/" + file);
+    return new Promise(function (resolve) {
+      efile.read().then(function (content, t) {
+        tag = t;
+        original = content === null ? "" : content;
+        $("editor").value = original;
+        $("editor").disabled = false;
+        msg("ed-msg", content === null ? "warn" : "", content === null ? "No compose file yet. Saving will create " + file + "." : "");
+        updateDirty();
+        resolve();
+      }, function (ex) {
+        $("editor").disabled = true;
+        msg("ed-msg", "bad", "Could not read " + file + ": " + ex.message);
+        resolve();
+      });
+    });
+  }
+
+  /* ---------- Compose schema validation (offline, no eval) ----------
+     js-yaml parses the text; compose-validate.js is the Compose Specification schema precompiled
+     with Ajv. Together they catch misspelled keys and wrong types before `podman compose` sees the file. */
+  function ptrToPath(ptr) {
+    if (!ptr) return "(top level)";
+    return ptr.split("/").slice(1).map(function (seg) {
+      return seg.replace(/~1/g, "/").replace(/~0/g, "~");
+    }).reduce(function (acc, seg) {
+      return /^\d+$/.test(seg) ? acc + "[" + seg + "]" : (acc ? acc + "." + seg : seg);
+    }, "");
+  }
+  function linesOf(text, key) {
+    var re = new RegExp("^\\s*(?:-\\s+)?[\"']?" + key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "[\"']?\\s*:");
+    var r = [];
+    text.split("\n").forEach(function (l, i) { if (re.test(l)) r.push(i + 1); });
+    return r.length ? " (line" + (r.length > 1 ? "s " : " ") + r.slice(0, 4).join(", ") + (r.length > 4 ? ", \u2026" : "") + ")" : "";
+  }
+  function lastKey(ptr) {
+    var segs = ptr.split("/").filter(function (x) { return x && !/^\d+$/.test(x); });
+    return segs.length ? segs[segs.length - 1].replace(/~1/g, "/").replace(/~0/g, "~") : "";
+  }
+  function summarizeSchemaErrors(errs, text) {
+    var known = {};
+    (window.composeSchemaKnownKeys || []).forEach(function (k) { known[k] = true; });
+    var real = errs.filter(function (e) { return !/^(oneOf|anyOf|allOf|if|then|else|not)$/.test(e.keyword); });
+    function otherErrorsUnder(ptr) {
+      return real.some(function (e) { return e.instancePath.indexOf(ptr + "/") === 0; });   // any error deeper inside
+    }
+    var structPaths = {};
+    real.forEach(function (e) { if (e.keyword !== "type") structPaths[e.instancePath] = true; });
+    var out = [], seen = {}, types = {};
+    function add(line) { if (!seen[line]) { seen[line] = true; out.push(line); } }
+    real.forEach(function (e) {
+      var path = ptrToPath(e.instancePath), key, hint;
+      if (e.keyword === "unevaluatedProperties" || e.keyword === "additionalProperties") {
+        key = e.params.unevaluatedProperty || e.params.additionalProperty;
+        // A known key reported as "unevaluated" next to other errors is knock-on noise from the real error.
+        if (known[key] && otherErrorsUnder(e.instancePath)) return;
+        add(path + ": unknown key \u201C" + key + "\u201D" + linesOf(text, key));
+      } else if (e.keyword === "type") {
+        if (e.data !== null && typeof e.data === "object" && structPaths[e.instancePath]) return;   // wrong branch of a oneOf
+        (types[e.instancePath] = types[e.instancePath] || []).push(e.params.type);
+      } else {
+        hint = lastKey(e.instancePath);
+        if (e.keyword === "required") add(path + ": missing required key \u201C" + e.params.missingProperty + "\u201D");
+        else if (e.keyword === "enum") add(path + ": invalid value " + JSON.stringify(e.data) + " (allowed: " + e.params.allowedValues.join(", ") + ")" + (hint ? linesOf(text, hint) : ""));
+        else if (e.keyword === "pattern") add(path + ": invalid value " + JSON.stringify(e.data) + ", must match " + e.params.pattern + (hint ? linesOf(text, hint) : ""));
+        else add(path + ": " + e.message + (hint ? linesOf(text, hint) : ""));
+      }
+    });
+    Object.keys(types).forEach(function (ptr) {
+      var u = types[ptr].filter(function (t, i, a) { return a.indexOf(t) === i; }), hint = lastKey(ptr);
+      add(ptrToPath(ptr) + ": must be " + u.join(" or ") + (hint ? linesOf(text, hint) : ""));
+    });
+    if (out.length > 30) out = out.slice(0, 30).concat(["\u2026and " + (out.length - 30) + " more"]);
+    return out;
+  }
+
+  /* Returns {skipped:true} if the vendored files are missing, else {ok, out}. */
+  function schemaCheck(text) {
+    if (typeof jsyaml === "undefined" || typeof window.composeSchemaValidate !== "function") return { skipped: true };
+    var doc;
+    try { doc = jsyaml.load(text); }
+    catch (e) {
+      return { ok: false, out: "YAML syntax error" + (e.mark ? " at line " + (e.mark.line + 1) + ", column " + (e.mark.column + 1) : "") + ": " + (e.reason || e.message) };
+    }
+    if (doc === null || typeof doc !== "object" || Array.isArray(doc))
+      return { ok: false, out: "A compose file must be a YAML mapping (for example, starting with \u201Cservices:\u201D)." };
+    if (window.composeSchemaValidate(doc)) return { ok: true, out: "" };
+    var lines = summarizeSchemaErrors(window.composeSchemaValidate.errors || [], text);
+    return lines.length ? { ok: false, out: lines.join("\n") } : { ok: true, out: "" };
+  }
+
+  /* Validate text with `podman compose config`, using a temp file inside the project
+     directory so relative paths, .env and the project name resolve exactly as for a real run. */
+  async function validateText(name, text) {
+    var sc = schemaCheck(text);                    // stage 1: Compose Specification schema (offline)
+    if (sc.ok === false) return { ok: false, out: "Compose schema check:\n" + sc.out };
+    var note = sc.skipped ? "(The schema check was skipped because js-yaml.min.js or compose-validate.js is missing.)" : "";
+    var dir = dirOf(name), tmpName = ".compose-validate-" + Date.now() + ".yaml", tmp = dir + "/" + tmpName;
+    try {
+      await p2(cockpit.file(tmp).replace(text));
+      var r = await run(["bash", "-c", 'podman compose -f "$1" config >/dev/null', "bash", tmpName],
+                        { directory: dir, err: "out" });
+      var out = (r.out || "").split(tmpName).join("(editor contents)").trim();
+      var res = { ok: r.ok, out: out || (r.ex && r.ex.message) || "" };   // stage 2: the compose provider itself
+      if (res.ok && note) res.out = res.out ? res.out + "\n" + note : note;
+      return res;
+    } catch (ex) {
+      return { ok: false, out: "Validation error: " + (ex.message || ex) };
+    } finally {
+      run(["rm", "-f", "--", tmp]);
+    }
+  }
+
+  async function validateEditor() {
+    var p = cur();
+    if (!p) return;
+    edBusy(true);
+    msg("ed-msg", "", "Validating\u2026");
+    var v = await validateText(p.name, $("editor").value);
+    if (v.ok) msg("ed-msg", "ok", "Editor contents passed the Compose schema check and `podman compose config`." + (v.out ? "\nNotes:\n" + v.out : ""));
+    else msg("ed-msg", "bad", "Not valid:\n" + v.out);
+    edBusy(false);
+  }
+
+  async function save(force) {
+    var p = cur();
+    if (!p || !efile) return;
+    var text = $("editor").value, notes = "";
+    if (text && !text.endsWith("\n")) text += "\n";
+    edBusy(true);
+    $("btn-saveanyway").hidden = true;
+    if (!force) {
+      msg("ed-msg", "", "Validating\u2026");
+      var v = await validateText(p.name, text);
+      if (!v.ok) {
+        msg("ed-msg", "bad", "Not saved: this file failed validation. The file on disk is unchanged.\n" + v.out);
+        $("btn-saveanyway").hidden = false;
+        edBusy(false);
+        return;
+      }
+      notes = v.out;
+    }
+    try {
+      tag = await p2(efile.replace(text, tag));
+      original = text;
+      $("editor").value = text;
+      msg("ed-msg", "ok", "Saved " + (p.file || "compose.yaml") + ". Click Up to apply the changes." +
+          (notes ? "\nNotes:\n" + notes : ""));
+      refresh();
+    } catch (ex) {
+      msg("ed-msg", "bad", ex.problem === "change-conflict"
+        ? "Not saved: the file changed on disk since you loaded it. Use \u201CReload from disk\u201D (this discards your edits) and re-apply them."
+        : "Save failed: " + ex.message);
+    }
+    edBusy(false);
+    updateDirty();
+  }
+
+  /* ---------- create / delete ---------- */
+  var NAME_RE = /^[a-z0-9][a-z0-9_-]{0,62}$/;
+
+  async function createProject() {
+    var name = $("new-name").value.trim();
+    $("new-create").disabled = true;
+    var r = await run(["bash", "-c", 'mkdir -p -- "$2" && mkdir -- "$2/$1"', "bash", name, base], { err: "message" });
+    if (!r.ok) {
+      msg("new-err", "bad", /exists/i.test(r.ex.message) ? "A project named \u201C" + name + "\u201D already exists." : "Could not create the directory: " + r.ex.message);
+      $("new-create").disabled = false;
+      return;
+    }
+    try { await p2(cockpit.file(dirOf(name) + "/compose.yaml").replace(TEMPLATE)); }
+    catch (ex) {
+      msg("new-err", "bad", "Created the directory but could not write compose.yaml: " + ex.message);
+      refresh();
+      return;
+    }
+    $("dlg-new").close();
+    await refresh();
+    select(name, "editor");
+    flash("Created " + pd(name) + ". Edit the compose file, then click Up.");
+  }
+
+  function openDelete(name) {
+    var p = projects.filter(function (x) { return x.name === name; })[0];
+    $("del-name").textContent = name;
+    $("del-path").textContent = pd(name);
+    $("del-confirm").value = "";
+    $("del-down").checked = !!(p && p.file);
+    $("del-down").disabled = !(p && p.file);
+    msg("del-err", "", "");
+    $("del-go").disabled = true;
+    $("dlg-del").showModal();
+    $("del-confirm").focus();
+  }
+
+  async function deleteProject() {
+    var name = $("del-name").textContent, p = projects.filter(function (x) { return x.name === name; })[0];
+    if (isPending("del:" + name)) return;
+    $("del-go").disabled = true; $("del-cancel").disabled = true;
+    pendAdd("del:" + name);
+    try {
+      if ($("del-down").checked && p && p.file) {
+        msg("del-err", "", "Stopping containers… (this waits for any commands already running)");
+        var d = await enqueue({ project: name, label: "podman compose down", cwd: pd(name),
+                                argv: ["podman", "compose", "down"], opts: { directory: dirOf(name) } });
+        if (!d.ok) {
+          msg("del-err", "bad", "`podman compose down` failed, so nothing was deleted:\n" + (d.out.trim() || d.message) +
+                                "\n(The full output is in the Output box.)");
+          return;
+        }
+      }
+      msg("del-err", "", "Deleting…");
+      var r = await enqueue({ project: name, label: "rm -rf " + pd(name),
+        argv: ["bash", "-c",
+          'case "$1" in ""|*/*|.*) echo "invalid project name" >&2; exit 1;; esac; [ -n "$2" ] || exit 1; d="$2/$1"; ' +
+          '[ -d "$d" ] && [ ! -L "$d" ] || { echo "not a regular project directory" >&2; exit 1; }; rm -rf -- "$d"',
+          "bash", name, base], opts: {} });
+      if (!r.ok) { msg("del-err", "bad", "Delete failed:\n" + (r.out.trim() || r.message)); return; }
+      $("dlg-del").close();
+      if (selected === name) { selected = null; original = ""; $("editor").value = ""; $("detail").hidden = true; }
+      flash("Deleted project " + name + ".");
+    } finally {
+      $("del-cancel").disabled = false;
+      $("del-go").disabled = $("del-confirm").value !== $("del-name").textContent;
+      var release = function () { pendDel("del:" + name); };
+      refresh().then(release, release);
+    }
+  }
+
+  /* ---------- wiring ---------- */
+  $("btn-refresh").addEventListener("click", refresh);
+  $("btn-out-clear").addEventListener("click", function () { outText = ""; $("out").textContent = ""; renderQueueStatus(); });
+  renderQueueStatus();
+  $("btn-new").addEventListener("click", function () {
+    $("new-name").value = ""; msg("new-err", "", ""); $("new-create").disabled = true;
+    $("new-path").textContent = baseDisp + "/<name>/compose.yaml";
+    $("dlg-new").showModal(); $("new-name").focus();
+  });
+  $("new-name").addEventListener("input", function (e) {
+    var v = e.target.value.trim(), ok = NAME_RE.test(v);
+    $("new-path").textContent = baseDisp + "/" + (v || "<name>") + "/compose.yaml";
+    $("new-create").disabled = !ok;
+    msg("new-err", v && !ok ? "bad" : "", v && !ok ? "Use lowercase letters, digits, - and _ (must start with a letter or digit)." : "");
+  });
+  $("new-name").addEventListener("keydown", function (e) {
+    if (e.key === "Enter" && !$("new-create").disabled) createProject();
+  });
+  $("new-cancel").addEventListener("click", function () { $("dlg-new").close(); });
+  $("new-create").addEventListener("click", createProject);
+
+  $("del-confirm").addEventListener("input", function (e) {
+    $("del-go").disabled = e.target.value !== $("del-name").textContent;
+  });
+  $("del-cancel").addEventListener("click", function () { $("dlg-del").close(); });
+  $("del-go").addEventListener("click", deleteProject);
+
+  $("prow").addEventListener("mousedown", function () { tblDown = true; });
+  $("crow").addEventListener("mousedown", function () { tblDown = true; });
+  document.addEventListener("mouseup", function () {
+    if (tblDown) {
+      tblDown = false;
+      if (pendingRender) { renderProjects(false); renderContainers(false); }
+    }
+  });
+  $("crow").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-cact]");
+    if (!b || b.disabled) return;
+    var act = b.dataset.cact, id = b.dataset.cid, name = b.dataset.cname;
+    if (act === "logs") startLogs(id, name);
+    else if (act === "shell") openShell(id, name);
+    else containerAction(act, id, name);
+  });
+  $("prow").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-act]");
+    if (b) {
+      if (b.disabled) return;
+      var name = b.dataset.name, act = b.dataset.act;
+      if (act === "up") runCompose(name, ["up", "-d"]);
+      else if (act === "down") runCompose(name, ["down"]);
+      else if (act === "edit") select(name, "editor");
+      else if (act === "del") openDelete(name);
+      return;
+    }
+    var tr = e.target.closest("tr[data-name]");
+    if (tr) select(tr.dataset.name);
+  });
+
+  Array.prototype.forEach.call(document.querySelectorAll(".tab"), function (b) {
+    b.addEventListener("click", function () { setTab(b.dataset.tab); });
+  });
+  $("editor").addEventListener("input", function () { updateDirty(); $("btn-saveanyway").hidden = true; });
+  $("btn-save").addEventListener("click", function () { save(false); });
+  $("btn-saveanyway").addEventListener("click", function () { save(true); });
+  $("btn-validate").addEventListener("click", validateEditor);
+  $("btn-reload").addEventListener("click", function () {
+    if (isDirty() && !window.confirm("Discard unsaved changes and reload from disk?")) return;
+    loadEditor();
+  });
+  window.addEventListener("beforeunload", function (e) { if (isDirty()) { e.preventDefault(); e.returnValue = ""; } });
+  window.addEventListener("pagehide", closeAllSessions);     // closing channels also ends the processes
+  window.addEventListener("resize", function () {
+    var cur = viewed(shells, "shell");
+    if (cur && !$("pane-shell").hidden) { try { cur.fit.fit(); } catch (e) {} }
+  });
+  $("btn-log-stop").addEventListener("click", function () {
+    var x = viewed(logs, "logs");
+    if (!x) return;
+    if (x.proc) stopLogSession(x); else closeLogSession(x);
+  });
+  $("btn-shell-close").addEventListener("click", function () {
+    var x = viewed(shells, "shell");
+    if (x) closeShellSession(x);
+  });
+
+  window.setInterval(function () { if (!document.hidden) refresh(); }, 5000);
+
+  run(["bash", "-c", 'echo "$HOME"'], { err: "message" }).then(function (r) {
+    if (!r.ok) { msg("err", "bad", "Could not determine your home directory: " + r.ex.message); return; }
+    home = r.out.trim();
+    loadConfig().then(refresh);
+  });
+})();
+</script>
+</body>
+</html>
