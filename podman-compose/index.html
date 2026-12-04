@@ -69,6 +69,10 @@
     button { font:inherit; cursor:pointer; padding:6px 16px; border-radius:999px; border:1px solid var(--primary);
       background:transparent; color:var(--primary); }
     button.sm { padding:2px 12px; }
+    a.btn { display:inline-block; font:inherit; text-decoration:none; padding:2px 12px; border-radius:999px;
+      border:1px solid var(--primary); color:var(--primary); }
+    a.btn:hover { background:var(--row-hover); }
+    a.btn:focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
     button.primary { background:var(--primary); color:#fff; }
     html.pf-v6-theme-dark button.primary, html.pf-v6-theme-dark button.solid { color:#151515; }
     button.primary:hover:not(:disabled) { background:var(--primary-hov); }
@@ -161,6 +165,7 @@
   <section id="detail" class="card" hidden>
     <div class="card-head">
       <div><h2 class="card-title" id="d-title"></h2><div class="subtle mono" id="d-path"></div></div>
+      <a class="btn" id="d-files" target="_blank" rel="noopener">Browse files</a>
     </div>
     <div class="tabs">
       <button class="tab on" data-tab="containers">Containers</button>
@@ -283,6 +288,10 @@
   }
   function norm(s) { return String(s).toLowerCase().replace(/[^a-z0-9_-]/g, ""); }
   function dirOf(name) { return base + "/" + name; }
+  /* Link into the Cockpit Files app (cockpit-files) at the project directory. The path is
+     URI-encoded twice: once for the path= value and once more because Cockpit's location
+     handling decodes the hash once before the Files app reads it. */
+  function filesUrl(name) { return "/files#/?path=" + encodeURIComponent(encodeURIComponent(dirOf(name))); }
   function pd(name) { return baseDisp + "/" + name; }
   /* Expand ~, $HOME and ${HOME} at the start of the configured path; relative paths are under $HOME. */
   function expandDir(v) {
@@ -409,6 +418,7 @@
         abtn("up:" + p.name, ' data-act="up" data-name="' + n + '"', "Up", "", !p.file) + ' ' +
         abtn("down:" + p.name, ' data-act="down" data-name="' + n + '"', "Down", "", !p.file) + ' ' +
         '<button class="sm" data-act="edit" data-name="' + n + '">Edit</button> ' +
+        '<a class="btn" href="' + esc(filesUrl(p.name)) + '" target="_blank" rel="noopener" title="Browse ' + esc(pd(p.name)) + ' in the Files app (new tab)">Files</a> ' +
         abtn("del:" + p.name, ' data-act="del" data-name="' + n + '"', "Delete", "danger") +
         '</td></tr>';
     }).join("");
@@ -475,6 +485,7 @@
     $("detail").hidden = false;
     msg("c-msg", "", "");
     $("d-title").textContent = name;
+    $("d-files").href = filesUrl(name);
     $("d-path").textContent = pd(name) + "/" + (p && p.file ? p.file : "compose.yaml");
     setTab(tab || "containers");
     updateSessionTabs();
@@ -1078,6 +1089,7 @@
     else containerAction(act, id, name);
   });
   $("prow").addEventListener("click", function (e) {
+    if (e.target.closest("a")) return;   // Files link: just navigate, don't select the row
     var b = e.target.closest("button[data-act]");
     if (b) {
       if (b.disabled) return;
