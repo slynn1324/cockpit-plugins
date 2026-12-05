@@ -38,3 +38,7 @@ htop, for cockpit
 An opinionated podman-compose iterface.  
 
 Expects a directory of projects (default ~/podman/<project-name>), and is server-side configurable in config.json.  Allows for authoring a compose file, and starting and stopping stacks and containers, as well as logging and terminal access to containers.
+
+### remote-desktop
+
+An integrated noVNC implementation.  Needs x11vnc installed on the server side.  See remote-desktop/README.md for details.

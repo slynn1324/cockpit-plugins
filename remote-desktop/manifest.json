@@ -1,0 +1,12 @@
+{
+    "version": 0,
+    "menu": {
+        "index": {
+            "label": "Remote Desktop",
+            "order": 80,
+            "keywords": [
+                { "matches": ["vnc", "novnc", "remote", "desktop", "x11", "xfce", "screen"] }
+            ]
+        }
+    }
+}

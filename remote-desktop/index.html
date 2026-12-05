@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Remote Desktop</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<link href="../base1/cockpit.css" type="text/css" rel="stylesheet">
+<script src="../base1/cockpit.js"></script>
+<link href="plugin.css" type="text/css" rel="stylesheet">
+</head>
+<body>
+<div id="app">
+    <div id="bar">
+        <button id="btn-connect" class="pill big primary" type="button">Connect</button>
+        <span id="cred">
+            <input id="cred-pw" type="password" placeholder="VNC password" autocomplete="off">
+            <button id="cred-ok" class="pill" type="button">Submit</button>
+        </span>
+        <span class="spacer"></span>
+        <label><input id="opt-scale" type="checkbox" checked> Scale to fit</label>
+        <button id="btn-fs" class="pill" type="button" title="Show the remote desktop full screen (Esc to exit)">Full screen</button>
+        <button id="btn-cad" class="pill" type="button" disabled title="Send Ctrl+Alt+Del">Ctrl+Alt+Del</button>
+        <button id="btn-paste" class="pill" type="button" disabled title="Send your clipboard text to the remote desktop">Send clipboard</button>
+    </div>
+    <div id="screen">
+        <div id="hint">Not connected. Click Connect to start.</div>
+        <div id="note"></div>
+    </div>
+</div>
+
+<script type="module" src="plugin.js"></script>
+</body>
+</html>
