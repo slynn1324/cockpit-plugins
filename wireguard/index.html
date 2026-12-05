@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>WireGuard</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script src="../base1/cockpit.js"></script>
+  <style>
+    :root {
+      --page-bg:#f0f0f0; --panel-bg:#fff; --panel-border:#c7c7c7; --card-border:#d2d2d2;
+      --text:#151515; --text-subtle:#4d4d4d; --primary:#0066cc; --primary-hov:#004d99; --danger:#b1380b;
+      --head-bg:#fafafa; --row-hover:#f5f5f5; --row-sel:#e7f1fa; --input-bg:#fff;
+      --ok-bg:#e6f4e0; --ok-fg:#1e4f18; --bad-bg:#fce3e3; --bad-fg:#a30000;
+      --off-bg:#e0e0e0; --off-fg:#4d4d4d; --warn-bg:#fff3cd; --warn-fg:#73480b;
+      --radius:16px; --gap:16px; color-scheme:light;
+    }
+    html.pf-v6-theme-dark {
+      --page-bg:#151515; --panel-bg:#1f1f1f; --panel-border:#4d4d4d; --card-border:#4d4d4d;
+      --text:#e0e0e0; --text-subtle:#a3a3a3; --primary:#92c5f9; --primary-hov:#b9dafc; --danger:#f4784a;
+      --head-bg:#292929; --row-hover:#292929; --row-sel:#1f3347; --input-bg:#151515;
+      --ok-bg:#1e3a1a; --ok-fg:#b8e6a8; --bad-bg:#4a1a1a; --bad-fg:#ffb3b3;
+      --off-bg:#383838; --off-fg:#c7c7c7; --warn-bg:#42340f; --warn-fg:#ffe08a;
+      color-scheme:dark;
+    }
+    * { box-sizing:border-box; }
+    html, body { height:100%; margin:0; }
+    body { background:var(--page-bg); color:var(--text); font-size:14px; line-height:1.5;
+      font-family:"RedHatText","Red Hat Text",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; }
+    .page { height:100%; padding:var(--gap); display:flex; }
+    .page-main-container { flex:1; min-width:0; display:flex; flex-direction:column; background:var(--panel-bg);
+      border:1px solid var(--panel-border); border-radius:var(--radius); overflow:hidden; }
+    .page-main { flex:1; min-height:0; overflow:auto; padding:24px; display:flex; flex-direction:column; gap:16px; }
+    .page-main > * { flex-shrink:0; }
+    h1.title { margin:0; font-size:1.75rem; font-weight:500; line-height:1.3;
+      font-family:"RedHatDisplay","Red Hat Display","RedHatText",system-ui,sans-serif; }
+    .subtle { color:var(--text-subtle); }
+    code, .mono, textarea, pre { font-family:ui-monospace,"Red Hat Mono",Menlo,Consolas,monospace; }
+
+    .card { border:1px solid var(--card-border); border-radius:12px; overflow:clip; }
+    .card-head { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;
+      padding:14px 20px; border-bottom:1px solid var(--card-border); }
+    .card-title { margin:0; font-size:1.125rem; font-weight:500; }
+    .card-body { padding:16px 20px; }
+    .actions { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+
+    table { border-collapse:collapse; width:100%; }
+    th { text-align:left; padding:8px 16px; background:var(--head-bg); border-bottom:1px solid var(--card-border); font-weight:600; white-space:nowrap; }
+    td { padding:8px 16px; border-bottom:1px solid var(--card-border); vertical-align:middle; }
+    tbody tr:last-child td { border-bottom:0; }
+    tr.proj { cursor:pointer; }
+    tr.proj:hover { background:var(--row-hover); }
+    tr.proj.sel { background:var(--row-sel); }
+    td.acts { text-align:right; white-space:nowrap; }
+    .pn { font-weight:600; }
+    .empty { padding:24px 20px; color:var(--text-subtle); }
+
+    .label { display:inline-block; padding:1px 10px; border-radius:999px; font-size:13px; font-weight:500;
+      background:var(--off-bg); color:var(--off-fg); white-space:nowrap; }
+    .label.ok { background:var(--ok-bg); color:var(--ok-fg); }
+    .label.bad { background:var(--bad-bg); color:var(--bad-fg); }
+    .label.warn { background:var(--warn-bg); color:var(--warn-fg); }
+
+    button { font:inherit; cursor:pointer; padding:6px 16px; border-radius:999px; border:1px solid var(--primary);
+      background:transparent; color:var(--primary); }
+    button.sm { padding:2px 12px; }
+    a.btn { display:inline-block; font:inherit; text-decoration:none; padding:2px 12px; border-radius:999px;
+      border:1px solid var(--primary); color:var(--primary); }
+    a.btn:hover { background:var(--row-hover); }
+    a.btn:focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
+    button.primary { background:var(--primary); color:#fff; }
+    html.pf-v6-theme-dark button.primary, html.pf-v6-theme-dark button.solid { color:#151515; }
+    button.primary:hover:not(:disabled) { background:var(--primary-hov); }
+    button.danger { border-color:var(--danger); color:var(--danger); }
+    button.solid { background:var(--danger); border-color:var(--danger); color:#fff; }
+    button:disabled { opacity:.4; cursor:not-allowed; }
+    button.pending:disabled { opacity:.8; cursor:progress; }
+    button:focus-visible, input:focus-visible, textarea:focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
+
+    .tabs { display:flex; gap:4px; padding:0 12px; border-bottom:1px solid var(--card-border); }
+    .tab { border:0; border-bottom:2px solid transparent; border-radius:0; padding:10px 14px; color:var(--text-subtle); }
+    .tab.on { color:var(--primary); border-bottom-color:var(--primary); }
+
+    textarea { width:100%; min-height:420px; resize:vertical; font-size:13px; line-height:1.5; tab-size:2;
+      background:var(--input-bg); color:var(--text); border:1px solid var(--card-border); border-radius:8px; padding:12px; white-space:pre; }
+    input[type=text] { width:100%; font:inherit; color:var(--text); background:var(--input-bg);
+      border:1px solid var(--card-border); border-radius:8px; padding:6px 10px; }
+    pre#out, pre#log { margin:0; max-height:520px; overflow:auto; padding:12px; font-size:12.5px; white-space:pre-wrap;
+      background:#000; color:#d4d4d4; border:1px solid #444; border-radius:8px; }
+    pre#out { max-height:380px; min-height:140px; }
+    pre#out:empty::before { content:attr(data-empty); color:#8a8a8a; }
+    .alert { margin-top:12px; padding:10px 14px; border-radius:8px; white-space:pre-wrap; }
+    .alert.ok { background:var(--ok-bg); color:var(--ok-fg); }
+    .alert.bad { background:var(--bad-bg); color:var(--bad-fg); }
+    .alert.warn { background:var(--warn-bg); color:var(--warn-fg); }
+    .alert:empty { display:none; }
+    .term-wrap { height:460px; padding:8px; background:#000; border:1px solid #444; border-radius:8px; overflow:hidden; }
+    .term-wrap > div { height:100%; }
+    .dot { color:#3e8635; font-size:10px; vertical-align:middle; }
+    .spin { display:inline-block; width:12px; height:12px; margin-left:6px; vertical-align:-2px; border-radius:50%;
+      border:2px solid var(--card-border); border-top-color:var(--primary); animation:spin .8s linear infinite; }
+    @keyframes spin { to { transform:rotate(360deg); } }
+    @media (prefers-reduced-motion:reduce) { .spin { animation-duration:2.4s; } }
+    .alert.pane-msg { margin:12px 20px 0; }
+    [hidden] { display:none !important; }
+
+    dialog { border:1px solid var(--panel-border); border-radius:16px; background:var(--panel-bg); color:var(--text);
+      padding:24px; width:min(480px,92vw); }
+    dialog::backdrop { background:rgba(0,0,0,.5); }
+    dialog h2 { margin:0 0 8px; font-size:1.25rem; font-weight:500; }
+    dialog p { margin:8px 0; }
+    dialog label { display:block; margin-bottom:6px; font-weight:500; }
+    #new-path { word-break:break-all; }
+    dialog label.chk { display:flex; gap:8px; align-items:flex-start; margin:12px 0; }
+    .dlg-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:16px; }
+    @media (max-width:768px) { :root { --gap:0px; --radius:0px; } .page-main-container { border-left:0; border-right:0; } }
+  
+    pre.box { margin:0; padding:12px; background:#000; color:#d4d4d4; border:1px solid #444; border-radius:8px;
+      font-size:13px; line-height:1.45; white-space:pre-wrap; word-break:break-word; max-height:360px; overflow:auto; }
+    tr.det td { padding:0 16px 12px; background:var(--panel-bg); }
+    label.sw { display:inline-flex; gap:6px; align-items:center; cursor:pointer; }
+    label.sw input { width:16px; height:16px; margin:0; }
+    .alert { padding:10px 14px; border-radius:8px; }
+  </style>
+
+  <script>
+    (function () {
+      function apply() {
+        var s = "auto";
+        try { s = window.localStorage.getItem("shell:style") || "auto"; } catch (e) {}
+        var dark = s === "dark" || (s === "auto" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.classList.toggle("pf-v6-theme-dark", dark);
+      }
+      apply();
+      window.addEventListener("storage", apply);
+      window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", apply);
+    })();
+  </script>
+</head>
+
+<body>
+<div class="page"><div class="page-main-container"><main class="page-main">
+  <div class="card-head" style="padding:0;border:0">
+    <h1 class="title">WireGuard</h1>
+    <div class="actions"><span id="who" class="label"></span><button id="refresh">Refresh</button></div>
+  </div>
+  <div id="note" class="alert warn" hidden></div>
+  <div id="err" class="alert bad" hidden></div>
+  <div class="card">
+    <div class="card-head"><h2 class="card-title">Tunnels</h2><span class="subtle" id="src"></span></div>
+    <div id="list"></div>
+  </div>
+  <div class="card" id="outcard" hidden>
+    <div class="card-head"><h2 class="card-title">Output</h2><button class="sm" id="outclear">Clear</button></div>
+    <div class="card-body"><pre class="box" id="out"></pre></div>
+  </div>
+</main></div></div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var NAME_RE = /^[A-Za-z0-9_=+.-]{1,15}$/;
+  var perm = cockpit.permission({ admin: true });
+  var items = [];          // [{name, hasConf, up, addrs[], autostart}]
+  var wgText = {};         // name -> "wg show" text
+  var wgNote = "";
+  var open = {};           // name -> details expanded
+  var busy = {};           // name -> label of running action
+  var loading = false, again = false, dataAdmin = null;  // dataAdmin: access level the shown data was loaded under
+
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function isAdmin() { return perm.allowed === true; }
+
+  function logOut(cmd, text) {
+    var o = $("out");
+    o.textContent += (o.textContent ? "\n" : "") + "$ " + cmd + "\n" + (text || "").replace(/\s+$/, "") + "\n";
+    $("outcard").hidden = false;
+    o.scrollTop = o.scrollHeight;
+  }
+  function showErr(m) { $("err").textContent = m || ""; $("err").hidden = !m; }
+
+  function sh(script, args, opts) {
+    return cockpit.spawn(["bash", "-c", script, "wg"].concat(args || []),
+      Object.assign({ err: "message" }, opts || {}));
+  }
+
+  async function load() {
+    if (perm.allowed === null) { render(); return; }   // access not known yet; 'changed' will call us
+    if (loading) { again = true; return; }
+    loading = true; var adm = isAdmin();
+    var err = "", byName = {};
+    function ent(n) { return byName[n] || (byName[n] = { name: n, hasConf: false, up: false, addrs: [], autostart: false }); }
+    try {
+      // 1. Interfaces that exist right now: unprivileged, from the kernel via iproute2.
+      var js = await cockpit.spawn(["ip", "-j", "-d", "addr", "show"], { err: "message" });
+      JSON.parse(js || "[]").forEach(function (i) {
+        if (!i.linkinfo || i.linkinfo.info_kind !== "wireguard") return;
+        var e = ent(i.ifname);
+        e.up = (i.flags || []).indexOf("UP") >= 0 || i.operstate === "UP";
+        e.addrs = (i.addr_info || []).map(function (a) { return a.local + "/" + a.prefixlen; });
+      });
+    } catch (ex) { err = "Could not read interfaces: " + (ex.message || ex); }
+
+    wgText = {}; wgNote = "";
+    if (adm) {
+      // 2. Configs: /etc/wireguard is root-only.
+      try {
+        var ls = await sh('for f in /etc/wireguard/*.conf; do [ -e "$f" ] && basename "$f" .conf; done; true',
+                          [], { superuser: "require" });
+        ls.split("\n").forEach(function (n) { n = n.trim(); if (NAME_RE.test(n)) ent(n).hasConf = true; });
+      } catch (ex) { err = (err ? err + " " : "") + "Could not read /etc/wireguard: " + (ex.message || ex); }
+      // 3. wg show (privileged).
+      try {
+        var t = await sh("command -v wg >/dev/null || { echo NOWG; exit 0; }; wg show all", [], { superuser: "require" });
+        if (t.trim() === "NOWG") wgNote = "`wg` is not installed (wireguard-tools), so no details are available.";
+        else t.split(/^interface: /m).slice(1).forEach(function (blk) {
+          var n = blk.split("\n")[0].trim(); wgText[n] = "interface: " + blk.replace(/\s+$/, "");
+        });
+      } catch (ex) { wgNote = "wg show failed: " + (ex.message || ex); }
+    }
+    // 4. Autostart state (is-enabled needs no privileges).
+    var names = Object.keys(byName).filter(function (n) { return NAME_RE.test(n); }).sort();
+    if (names.length) {
+      try {
+        var en = await sh('for n; do printf "%s\\t%s\\n" "$n" "$(systemctl is-enabled "wg-quick@$n" 2>/dev/null)"; done', names);
+        en.split("\n").forEach(function (l) {
+          var p = l.split("\t"); if (byName[p[0]]) byName[p[0]].autostart = /^enabled/.test(p[1] || "");
+        });
+      } catch (ex) { /* leave as false */ }
+    }
+    items = names.map(function (n) { return byName[n]; });
+    showErr(err); dataAdmin = adm; loading = false; render();
+    if (again) { again = false; load(); }
+  }
+
+  function render() {
+    var adm = isAdmin();
+    if (perm.allowed === null || dataAdmin !== adm) {   // data is stale for the current access level: say so
+      $("who").textContent = "Checking access\u2026"; $("who").className = "label";
+      $("note").hidden = true;
+      $("list").innerHTML = '<div class="empty">Loading\u2026 <span class="spin"></span></div>';
+      return;
+    }
+    $("who").textContent = adm ? "Administrative access" : "Limited access";
+    $("who").className = "label " + (adm ? "ok" : "warn");
+    $("note").hidden = adm;
+    $("note").innerHTML = adm ? "" :
+      "Administrative access is off. Showing only WireGuard interfaces that are currently up (from <code>ip addr</code>). " +
+      "Turn on <b>Administrative access</b> in the top bar to see configs in <code>/etc/wireguard</code>, " +
+      "bring tunnels up/down, set autostart and view <code>wg show</code>.";
+    $("src").textContent = adm ? "from /etc/wireguard and ip addr" : "from ip addr";
+    if (!items.length) {
+      $("list").innerHTML = '<div class="empty">' + (adm ?
+        "No configs found in /etc/wireguard and no active WireGuard interfaces." :
+        "No active WireGuard interfaces.") + "</div>";
+      return;
+    }
+    var h = "<table><thead><tr><th>Interface</th><th>Status</th><th>Addresses</th><th>Start at boot</th><th></th></tr></thead><tbody>";
+    items.forEach(function (it) {
+      var b = busy[it.name], n = esc(it.name), can = adm && it.hasConf && !b;
+      h += '<tr><td class="pn mono">' + n + (adm && !it.hasConf ? ' <span class="label warn" title="No /etc/wireguard/' + n + '.conf">no config</span>' : "") + "</td>" +
+        '<td><span class="label ' + (it.up ? "ok" : "") + '">' + (it.up ? "Up" : "Down") + "</span>" + (b ? '<span class="spin"></span>' : "") + "</td>" +
+        '<td class="mono">' + (it.addrs.length ? it.addrs.map(esc).join("<br>") : '<span class="subtle">\u2014</span>') + "</td>" +
+        "<td>" + (adm ?
+          '<label class="sw"><input type="checkbox" data-a="boot" data-n="' + n + '"' + (it.autostart ? " checked" : "") +
+            (can ? "" : " disabled") + "> " + (it.autostart ? "Enabled" : "Disabled") + "</label>" :
+          '<span class="label ' + (it.autostart ? "ok" : "") + '">' + (it.autostart ? "Enabled" : "Disabled") + "</span>") + "</td>" +
+        '<td class="acts">' +
+          (adm && wgText[it.name] ? '<button class="sm" data-a="det" data-n="' + n + '">' + (open[it.name] ? "Hide" : "Show") + " wg show</button> " : "") +
+          (it.up ? '<button class="sm danger" data-a="down" data-n="' + n + '"' + (can ? "" : " disabled") + ">Bring down</button>"
+                 : '<button class="sm primary" data-a="up" data-n="' + n + '"' + (can ? "" : " disabled") + ">Bring up</button>") +
+        "</td></tr>";
+      if (open[it.name] && wgText[it.name]) h += '<tr class="det"><td colspan="5"><pre class="box">' + esc(wgText[it.name]) + "</pre></td></tr>";
+    });
+    h += "</tbody></table>";
+    if (wgNote) h += '<div class="card-body subtle">' + esc(wgNote) + "</div>";
+    $("list").innerHTML = h;
+  }
+
+  async function act(name, a, val) {
+    if (!isAdmin() || !NAME_RE.test(name) || busy[name]) return;
+    var argv = a === "boot" ? ["systemctl", val ? "enable" : "disable", "wg-quick@" + name] : ["wg-quick", a, name];
+    busy[name] = a; render();
+    try {
+      var out = await cockpit.spawn(argv, { superuser: "require", err: "out" });
+      logOut(argv.join(" "), out || "(ok)");
+    } catch (ex) {
+      logOut(argv.join(" "), (ex.problem === "access-denied" || ex.problem === "not-found" ? ex.message : "") ||
+        (ex.exit_status != null ? "exit " + ex.exit_status + "\n" : "") + (ex.message || ""));
+    }
+    delete busy[name]; loading = false; await load();
+  }
+
+  $("list").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-a]"); if (!b || b.disabled) return;
+    var n = b.dataset.n, a = b.dataset.a;
+    if (a === "det") { open[n] = !open[n]; render(); } else act(n, a);
+  });
+  $("list").addEventListener("change", function (e) {
+    var c = e.target; if (c.dataset && c.dataset.a === "boot") act(c.dataset.n, "boot", c.checked);
+  });
+  $("refresh").addEventListener("click", load);
+  $("outclear").addEventListener("click", function () { $("out").textContent = ""; $("outcard").hidden = true; });
+  perm.addEventListener("changed", load);
+  setInterval(function () { if (!document.hidden && !Object.keys(busy).length) load(); }, 5000);
+  load();
+})();
+</script>
+</body>
+</html>

@@ -42,3 +42,7 @@ Expects a directory of projects (default ~/podman/<project-name>), and is server
 ### remote-desktop
 
 An integrated noVNC implementation.  Needs x11vnc installed on the server side.  See remote-desktop/README.md for details.
+
+### wireguard
+
+A trivial wireguard plugin - shows the configured interfaces and allows you to bring them up and down. Also can configure whether each interface shoudl start automatically on boot. 
